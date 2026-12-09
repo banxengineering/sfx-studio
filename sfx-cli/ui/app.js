@@ -944,6 +944,8 @@ function filterPresets() {
 // ---------- start ----------
 async function init() {
   META = await api("/api/meta");
+  // An older server sends no categories: keep the page working and group those sounds under "Other".
+  for (const c of META.cinematic) if (!c.category) c.category = "Other";
   buildPresetTree();
   $("export-dir").value = META.exportDir;
   buildFxMenu();
