@@ -4,7 +4,7 @@
 
 **Milestones 1-3 built and committed locally (not pushed).** Rudy is using the UI and asking for features.
 NEXT, in this order (Rudy asked "layer options" and "cinematic is just sonic and noise... what else do we need?";
-Claude recommended this order, Rudy has not confirmed it yet):
+Rudy CONFIRMED this order 2026-12-09):
 1. **Layer controls in the UI**: per cinematic layer: mute/solo, gain, pan, filter cutoff (maybe source type).
    Approach: server returns the built recipe (already in info.recipe); page sends layer overrides
    (`layerEdits: {name: {mute, gain, pan, cutoff}}`) and server applies them after cinematic.build, so export
