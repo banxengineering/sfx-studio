@@ -396,9 +396,16 @@ function pushHistory(entry) {
   if (history.length > 12) history.pop();
 }
 
+function clearHistory() {
+  history.length = 0;
+  if (current) { current.transient = false; history.push(current); }
+  drawHistory();
+}
+
 function drawHistory() {
   const list = $("history");
   list.innerHTML = "";
+  $("clear-history").disabled = history.length <= 1;
   history.forEach((h) => {
     const card = el("div", "hist" + (h === current ? " on" : ""));
     const c = el("canvas");
@@ -656,6 +663,7 @@ async function init() {
   $("seed").onchange = () => { const n = parseInt($("seed").value, 10); if (n > 0) { state.seed = n; state.params = null; scheduleRender({ delay: 0, play: true }); } else $("seed").value = state.seed; };
   $("mutate").onclick = () => { stop(); playAfter = true; doRender({ mutate: true, mutateSeed: Math.floor(Math.random() * 1e9) }); };
   $("export").onclick = exportNow;
+  $("clear-history").onclick = clearHistory;
   $("reverse").onclick = () => {
     state.reverse = !state.reverse;
     $("reverse").classList.toggle("on", state.reverse);

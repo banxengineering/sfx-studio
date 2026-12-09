@@ -227,6 +227,13 @@ kbd + kbd { margin-left: 2px; }
 }
 .history-label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .12em; flex: none; }
 .history-list { display: flex; gap: 8px; overflow-x: auto; min-height: 54px; }
+.history-list { flex: 1; }
+.clear-hist {
+  flex: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: transparent;
+  color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; transition: all .12s;
+}
+.clear-hist:hover { border-color: #6b3a35; color: #ff8a7d; background: #1f1414; }
+.clear-hist:disabled { opacity: .35; pointer-events: none; }
 .hist {
   flex: none; width: 128px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); cursor: pointer;
   padding: 5px 7px; transition: border-color .12s;

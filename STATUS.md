@@ -24,6 +24,8 @@ he has not used it yet) and on the test sounds in `test-platformer/audio/cinemat
 - Reverse button (Rudy asked): toggle next to Play (key R) appends "reverse" after all effect cards, so reverb
   becomes a reverse swell; saved in exports and in the URL hash. fx.processSound now trims leading silence when a
   chain contains reverse (outputs without reverse unchanged, verified).
+- Clear history button (Rudy asked): trash icon at the right of the History strip; keeps the current sound,
+  disabled when there is nothing to clear.
 - Decided against audio/ui (license unchecked, not needed): hand-made SVG knob + canvas drawing.
 - Tested with a Playwright script (scratch only, not in repo): knob drag, seeds, add/bypass fx, mutate, wave type,
   export, history restore, play; no console errors. Audio playback itself not heard by Claude.
