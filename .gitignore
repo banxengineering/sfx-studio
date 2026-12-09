@@ -1,5 +1,6 @@
-# Upstream clone of https://github.com/chr15m/jsfxr (has its own .git). Re-clone if missing.
-jsfxr/
-# Scratch test sounds
-test-platformer/
 node_modules/
+# Optional local clone of https://github.com/chr15m/jsfxr (the engine now comes from npm)
+jsfxr/
+# Scratch output
+test-platformer/
+scratch/

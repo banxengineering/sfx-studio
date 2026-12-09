@@ -1,13 +1,13 @@
 {
   "name": "sfx-cli",
   "version": "1.0.0",
-  "description": "Game sound-effect generator: retro (jsfxr) and cinematic layered engines, with an effects chain, writing WAV files",
+  "description": "Game sound-effect studio: cinematic and game presets on a layered synth, retro sounds on jsfxr, an effects chain, a CLI and a local browser studio",
   "main": "sfx.js",
   "bin": {
     "sfx": "./sfx.js"
   },
   "private": true,
-  "license": "Unlicense",
+  "license": "MIT",
   "engines": {
     "node": ">=16"
   },
@@ -16,5 +16,11 @@
   },
   "dependencies": {
     "jsfxr": "1.4.1"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/banxengineering/sfx-studio.git",
+    "directory": "sfx-cli"
+  },
+  "homepage": "https://github.com/banxengineering/sfx-studio#readme"
 }

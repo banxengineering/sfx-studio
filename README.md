@@ -1,92 +1,134 @@
-# Sound Designer
+# sfx studio
 
-Retro game sound effects from the command line, for Godot (or any engine).
+Make sound effects for your game from the command line or in your browser.
+Trailer hits, risers and whooshes, footsteps, UI clicks, spells, weapons, weather and classic 8-bit blips:
+129 presets, and every seed gives you a new take.
 
-- `jsfxr/` is an untouched copy of https://github.com/chr15m/jsfxr (public domain). It holds the synth engine and the browser editor (`jsfxr/index.html`, also online at https://sfxr.me).
-- `sfx-cli/sfx.js` is the command-line tool built on that engine. Claude uses it through the `sfx` skill in `~/.claude/skills/sfx/`.
+![sfx studio: the impact_hit preset with its layers, effects and export panel](docs/images/ui-cinematic.png)
 
-## Quick start
+- **Two engines.** A layered synth for big, modern sounds (48 kHz, 24-bit stereo) and the jsfxr
+  synth for retro 8-bit sounds (44.1 kHz, 16-bit mono).
+- **Seeds, not samples.** Every sound is built from a preset plus a seed. Roll seeds until one fits,
+  or use `--count 5` to make a round-robin set.
+- **Recipes you can rebuild.** Next to every WAV goes a small JSON recipe. `sfx render` rebuilds the
+  WAV from it byte for byte, and the studio opens it again with all your edits.
+- **An effects chain.** Reverb, delay, chorus, distortion, bitcrush, compressor, limiter, EQ, filters,
+  pitch, reverse, fades, stereo width and autopan, on any sound or any WAV.
+- **Local and dependency-light.** Plain Node.js. The only package is jsfxr. The studio page runs on
+  your own machine and only answers on 127.0.0.1.
 
-```
-node sfx-cli/sfx.js gen coin -o "D:/MyGame/audio/sfx/coin.wav" --play
-node sfx-cli/sfx.js gen explosion --count 4 -o "D:/MyGame/audio/sfx/boom_{n}.wav"
-node sfx-cli/sfx.js gen laser --set base_freq=0.25 --set wave_type=saw -o laser.wav
-node sfx-cli/sfx.js mutate coin.sfxr.json --count 3
-node sfx-cli/sfx.js render coin.sfxr.json --set sound_vol=0.4
-node sfx-cli/sfx.js render "https://sfxr.me/#34T6Pk..." -o tweaked.wav
-node sfx-cli/sfx.js params      # every parameter and what it does
-node sfx-cli/sfx.js help
-```
+## Install
 
-## Sound designer page
+You need [Node.js](https://nodejs.org/) 16 or newer.
 
-```
-node sfx-cli/sfx.js ui                      # opens http://127.0.0.1:5177/ in your browser
-node sfx-cli/sfx.js ui --out "D:/MyGame/audio/sfx" --port 5200 --no-open
-```
-
-Pick a preset, roll seeds (`N`, arrow keys), turn knobs, stack effects, and press `Space` to play.
-Export (`E`) writes the WAV plus its sidecar into the folder shown, never overwriting. Rendering
-runs on the local server with the same code as the CLI, so `sfx render` on an exported sidecar
-rebuilds the identical file. The address bar holds preset, seed and effects (`#sub_boom/7/reverb hall wet=0.3`),
-so a sound can be bookmarked. The server only answers on 127.0.0.1.
-
-Cinematic sounds show a **Layers** panel: every layer of the recipe (sub, crack, saws, air...) gets
-mute, solo, gain, pan, tone (moves its filter) and pitch (moves its oscillator). The changes are
-written into the exported recipe, so it still re-renders exactly. Layer changes live in the history,
-not in the address bar.
-
-**+ Add layer** adds a tone, noise or crackle layer, or your own recording: pick "WAV / MP3 file"
-or drop a file on the Layers panel (WAV, MP3, OGG, FLAC; up to 120 s). The browser decodes it, the
-server saves it as a WAV in `<export folder>/samples/`. A sample layer has start, trim, length,
-attack, fade, filter, drive and reverse; the row's pitch knob changes its speed, like a tape. In a
-recipe it is `{ "type": "sample", "file": "samples/x.wav", "trim": 0, "speed": 1, "reverse": false }`,
-with the path relative to the recipe. Export and `sfx render -o` copy the samples next to the new
-recipe, so it re-renders on its own.
-
-## Cinematic presets
-
-48 kHz 24-bit stereo, layered synthesis, every seed different:
-sub_boom, impact_hit, braam, whoosh, cymbal_crash, reverse_cymbal, riser_noise, riser_synth,
-riser_shepard (endless-rise illusion), downlifter, tension_drone, glitch_stutter, explosion,
-taiko_hit, heartbeat, horror_stinger, ticking_clock, power_down, magic_sparkle, sword_draw,
-transition_swell.
-
-## Game presets
-
-Same engine, made for gameplay and menus. Each seed is another take, so a few seeds of a
-footstep make a round-robin set. Intensity: soft walk (0) to heavy run (1).
-
-- Menu / UI: ui_click, ui_hover, ui_confirm, ui_back, ui_error, ui_notify, ui_swipe,
-  item_pickup, level_up
-- Footsteps: footstep_dirt, footstep_grass, footstep_gravel, footstep_snow, footstep_stone,
-  footstep_wood, footstep_metal
-- Foley: chop_wood, knife_slice, knife_chop, sword_swing, punch_hit, body_fall
-
-```
-node sfx-cli/sfx.js gen impact_hit --seed 3 --intensity 0.9 -o hit.wav --play
-node sfx-cli/sfx.js gen riser_shepard --length 8 --pitch -3 -o riser.wav
-node sfx-cli/sfx.js gen footstep_gravel --count 5 -o steps/gravel.wav   # 5 takes
-node sfx-cli/sfx.js presets     # all presets with a one-line description
+```sh
+git clone https://github.com/banxengineering/sfx-studio.git
+cd sfx-studio/sfx-cli
+npm install
+npm link        # optional: puts the `sfx` command on your PATH
 ```
 
-To type plain `sfx` from anywhere, run `npm link` once inside `sfx-cli/`.
+Without `npm link`, use `node sfx.js` instead of `sfx` in the examples below.
 
-## What you get per sound
+## Open the studio
 
-- `name.wav`: 16-bit mono 44.1 kHz. Godot imports it automatically.
-- `name.sfxr.json`: the exact parameters and seed, plus a `url` to open the sound in the sfxr.me editor. `sfx render name.sfxr.json` rebuilds the WAV byte for byte.
+```sh
+sfx ui
+```
 
-## Tweaking by ear
+This opens `http://127.0.0.1:5177/` in your browser. Pick a sound on the left and press `Space` to play it.
+Press `N` for a new seed, turn the knobs, stack effects, then press **Download** (or `E`).
 
-1. Open the `url` from the sidecar (or the "edit:" line the tool prints) in a browser.
-2. Move the sliders until it sounds right.
-3. Copy the page URL and run `sfx render "<url>" -o name.wav`.
+![Footstep gravel with a reverb, EQ and compressor chain](docs/images/ui-game.png)
 
-## Fixes the tool applies automatically
+What you can do on the page:
 
-- Peaks above full scale are scaled down to 0.95 instead of clipping (jsfxr presets often overshoot). `--normalize` brings every sound to that same level.
-- A pitch floor (`p_freq_limit`) above the start pitch makes sfxr go silent; the tool lowers the floor and says so.
-- Rare invalid samples from extreme `random` sounds are silenced.
+- **Shape the sound.** Length, intensity, pitch and fades for every preset. Retro sounds get the main
+  jsfxr knobs, a wave picker and Mutate.
+- **Edit layers.** Layered sounds show every layer (sub, crack, body, tail...) with mute, solo, gain, pan,
+  tone and pitch. **+ Add layer** adds a tone, a noise or your own WAV/MP3 recording.
+- **Stack effects.** Effects run top to bottom. Reverse goes first, so reverb tails still ring out at the end.
+- **Export.** Choose WAV, Recipe or Both and press **Download**. **Save to folder** writes the same files
+  into a folder of your choice, such as your game's `audio/sfx` folder, and never overwrites a file.
+- **Open a recipe.** **Open recipe…** (or dropping a `.json` on the page) brings a saved sound back,
+  edits and all.
 
-Each fix shows up as a `note:` line and in the sidecar's `notes`.
+<p>
+  <img src="docs/images/ui-layers.png" alt="The Layers panel with the + Add layer menu open" width="49%">
+  <img src="docs/images/ui-export.png" alt="The Export panel: WAV, Recipe or Both, Download and Save to folder" width="27%">
+</p>
+
+The full guide is in [docs/studio.md](docs/studio.md).
+
+## Use the command line
+
+```sh
+sfx gen impact_hit -o hit.wav --play                 # one sound, then play it
+sfx gen footstep_gravel --count 5 -o steps/gravel.wav  # five takes: gravel_1.wav ... gravel_5.wav
+sfx gen riser_shepard --length 8 --pitch -3 -o riser.wav
+sfx gen sub_boom --intensity 0.9 --fx "reverb huge wet=0.3" -o boom.wav
+sfx gen coin --seed 42 -o coin.wav                   # retro 8-bit
+sfx render hit.recipe.json -o hit_again.wav          # rebuild a sound from its recipe
+sfx fx voice.wav --fx "pitch -5, distort 0.3, reverb hall" -o monster.wav
+sfx presets                                          # every preset, with a one-line description
+```
+
+Every command and option is in [docs/cli.md](docs/cli.md).
+
+## Presets
+
+| Group | Presets | Examples |
+|---|---|---|
+| Cinematic | 26 | `sub_boom`, `impact_hit`, `braam`, `whoosh`, `riser_shepard`, `reverse_cymbal`, `tension_drone`, `horror_stinger` |
+| Game | 92 | `ui_click`, `ui_confirm`, `level_up`, `footstep_wood`, `sword_clash`, `gunshot`, `fireball`, `rain`, `monster_growl`, `jet_flyby` |
+| Retro | 11 | `pickupCoin`, `laserShoot`, `explosion`, `powerUp`, `hitHurt`, `jump`, `blipSelect` |
+
+The full list, by category, is in [docs/presets.md](docs/presets.md).
+
+![A retro jsfxr sound with its knobs](docs/images/ui-retro.png)
+
+## What you get for each sound
+
+| File | What it is |
+|---|---|
+| `name.wav` | The sound. Layered sounds: 48 kHz, 24-bit stereo. Retro sounds: 44.1 kHz, 16-bit mono (stereo 24-bit once effects are added). |
+| `name.recipe.json` | Layered sounds: the full layer recipe, editable by hand. |
+| `name.sfxr.json` | Retro sounds: the jsfxr parameters, the seed and an [sfxr.me](https://sfxr.me) link to tweak it in jsfxr's own editor. |
+
+The recipe format is documented in [docs/recipes.md](docs/recipes.md). You can write your own sounds
+in it from scratch.
+
+## Using the sounds in Godot
+
+Export into your project, for example `res://audio/sfx/`. Godot imports WAV files on its own.
+
+```gdscript
+@onready var hit: AudioStreamPlayer = $Hit   # stream = res://audio/sfx/impact_hit_7.wav
+
+func _on_enemy_hit() -> void:
+    hit.pitch_scale = randf_range(0.95, 1.05)   # a little variation each time
+    hit.play()
+```
+
+For footsteps, export a few seeds and pick one at random each step, or use an `AudioStreamRandomizer`.
+The files are plain WAVs, so Unity, Unreal, GameMaker and the web work the same way.
+
+## Docs
+
+- [docs/studio.md](docs/studio.md): the browser studio, panel by panel
+- [docs/cli.md](docs/cli.md): every command and option
+- [docs/presets.md](docs/presets.md): all 129 presets
+- [docs/recipes.md](docs/recipes.md): recipe format, layer sources, curves and effects
+- [docs/architecture.md](docs/architecture.md): how the code is laid out
+- [CONTRIBUTING.md](CONTRIBUTING.md): running the tests and adding presets
+
+## Credits
+
+- The retro engine is [jsfxr](https://github.com/chr15m/jsfxr) by Chris McCormick, a port of
+  [sfxr](https://www.drpetter.se/project_sfxr.html) by DrPetter. jsfxr is released into the public domain (Unlicense).
+- The layered engine, the effects and the studio are written from scratch for this project from
+  standard published techniques (polyBLEP oscillators, state-variable filters, Freeverb-style reverb).
+
+## License
+
+[MIT](LICENSE)
