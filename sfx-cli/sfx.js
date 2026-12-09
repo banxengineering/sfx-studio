@@ -9,6 +9,10 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const jsfxr = require("../jsfxr/sfxr.js");
 const { Params, SoundEffect } = jsfxr;
+const layerEngine = require("./engines/layer");
+const cinematic = require("./recipes/cinematic");
+const mixdsp = require("./dsp/mix");
+const wav = require("./dsp/wav");
 
 const PRESETS = ["pickupCoin", "laserShoot", "explosion", "powerUp", "hitHurt",
   "jump", "blipSelect", "synth", "tone", "click", "random"];
@@ -182,6 +186,26 @@ function writeSound(p, seed, outPath, meta, opts) {
   return info;
 }
 
+// ---------- cinematic (layer engine) ----------
+function writeCinematic(recipe, outPath, meta, opts) {
+  let out;
+  try { out = layerEngine.renderRecipe(recipe); } catch (e) { die(e.message); }
+  const { buf, clipped } = wav.encode([out.L, out.R], out.rate, out.bits);
+  const abs = path.resolve(outPath);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, buf);
+  const st = mixdsp.stats(out.L, out.R, out.rate);
+  const info = { file: abs, ...meta, seed: recipe.seed || 0, ...st, clipped, ...(out.notes.length ? { notes: out.notes } : {}) };
+  if (!opts.noSidecar) {
+    const { info: _old, ...clean } = recipe;
+    const sidecar = abs.replace(/\.wav$/i, "") + ".recipe.json";
+    fs.writeFileSync(sidecar, JSON.stringify({ ...clean, info: { ...meta, ...st } }, null, 2) + "\n");
+    info.recipe = sidecar;
+  }
+  if (opts.play) playWav(abs);
+  return info;
+}
+
 function playWav(file) {
   if (process.platform === "win32") {
     spawnSync("powershell", ["-NoProfile", "-Command",
@@ -226,24 +250,33 @@ function outPaths(out, count, fallback) {
 function report(results, asJson) {
   if (asJson) { console.log(JSON.stringify(results.length === 1 ? results[0] : results, null, 2)); return; }
   for (const r of results) {
-    console.log(`${r.file}  (${r.duration}s, peak ${r.peak}${r.clipped ? `, CLIPPED ${r.clipped} samples` : ""}, seed ${r.seed})`);
+    if (r.url) {
+      console.log(`${r.file}  (${r.duration}s, peak ${r.peak}${r.clipped ? `, CLIPPED ${r.clipped} samples` : ""}, seed ${r.seed})`);
+    } else {
+      console.log(`${r.file}  (${r.duration}s, peak ${r.peak_db} dB, rms ${r.rms_db} dB, width ${r.width}${r.clipped ? `, CLIPPED ${r.clipped} samples` : ""}, seed ${r.seed})`);
+    }
     for (const n of r.notes || []) console.log(`  note: ${n}`);
-    console.log(`  edit: ${r.url}`);
+    if (r.url) console.log(`  edit: ${r.url}`);
+    if (r.recipe) console.log(`  recipe: ${r.recipe}`);
   }
 }
 
-const HELP = `sfx - generate retro game sound effects as WAV files (jsfxr engine)
+const HELP = `sfx - generate game sound effects as WAV files
+Two engines: retro (jsfxr, 8-bit style, 44.1 kHz 16-bit mono) and cinematic
+(layered synthesis, trailer style, 48 kHz 24-bit stereo).
 
 Usage:
   sfx gen <preset> [-o out.wav] [--count N] [--seed N] [--set key=val ...]
-  sfx render <file.sfxr.json | sfxr.me URL | base58> [-o out.wav] [--set key=val ...]
+  sfx gen <cinematic preset> [-o out.wav] [--count N] [--seed N] [--length S] [--intensity 0..1]
+  sfx render <file.sfxr.json | file.recipe.json | sfxr.me URL | base58> [-o out.wav]
   sfx mutate <file.sfxr.json | URL> [-o out.wav] [--count N] [--seed N] [--amount N]
   sfx presets            list presets
   sfx params             list every parameter, its range and what it does
   sfx play <file.wav>    play a WAV (Windows/macOS/Linux)
 
-Presets: ${PRESETS.join(", ")}
+Retro presets: ${PRESETS.join(", ")}
          (aliases: ${Object.keys(ALIASES).join(", ")})
+Cinematic presets: ${cinematic.names.join(", ")}
 
 Options:
   -o, --out PATH     output .wav path or folder. Use {n} for numbering with --count.
@@ -251,14 +284,17 @@ Options:
   --seed N           make the result repeatable
   --set key=val      override a parameter (p_ prefix optional), e.g. --set base_freq=0.2
   --vol N            volume 0..1 (same as --set sound_vol=N)
+  --length S         cinematic: length in seconds
+  --intensity N      cinematic: 0 (gentle) .. 1 (huge), default 0.6
   --amount N         mutate strength, number of mutate passes (default 1)
   --normalize        scale every sound to the same peak level (0.95)
   --play             play each sound after writing it
   --json             print results as JSON
   --no-sidecar       don't write the .sfxr.json file next to the WAV
 
-Every WAV gets a .sfxr.json sidecar with its parameters, seed and an sfxr.me
-link, so it can be re-rendered with "sfx render" or tweaked in the browser.`;
+Every retro WAV gets a .sfxr.json sidecar with its parameters, seed and an
+sfxr.me link. Every cinematic WAV gets a .recipe.json: the full layer recipe,
+editable by hand and re-rendered exactly with "sfx render".`;
 
 function main() {
   const a = parseArgs(process.argv.slice(2));
@@ -270,7 +306,12 @@ function main() {
   if (a.vol !== undefined) a.set.push("sound_vol=" + a.vol);
   const seedFor = (i) => (baseSeed === null ? newSeed() : baseSeed + i);
 
-  if (cmd === "presets") { console.log(PRESETS.join("\n")); return; }
+  if (cmd === "presets") {
+    console.log("retro:\n  " + PRESETS.join("\n  "));
+    console.log("cinematic:");
+    for (const [k, v] of Object.entries(cinematic.PRESETS)) console.log("  " + k.padEnd(14) + v.describe);
+    return;
+  }
   if (cmd === "params") {
     for (const [k, v] of Object.entries(PARAM_HELP)) console.log(k.padEnd(16) + v);
     return;
@@ -284,6 +325,17 @@ function main() {
   if (cmd === "gen") {
     const name = a._[1];
     if (!name) die("gen needs a preset. Run: sfx presets");
+    if (cinematic.PRESETS[name.toLowerCase()]) {
+      const cname = name.toLowerCase();
+      outPaths(a.out, count, `${cname}.wav`).forEach((out, i) => {
+        const seed = seedFor(i);
+        let recipe;
+        try { recipe = cinematic.build(cname, seed, { length: a.length, intensity: a.intensity }); } catch (e) { die(e.message); }
+        results.push(writeCinematic(recipe, out, { preset: cname }, opts));
+      });
+      report(results, a.json);
+      return;
+    }
     const preset = ALIASES[name.toLowerCase()] || PRESETS.find((p) => p.toLowerCase() === name.toLowerCase());
     if (!preset) die(`unknown preset "${name}". Presets: ${PRESETS.join(", ")}`);
     outPaths(a.out, count, `${preset}.wav`).forEach((out, i) => {
@@ -293,7 +345,18 @@ function main() {
       results.push(writeSound(p, seed, out, { preset }, opts));
     });
   } else if (cmd === "render") {
-    if (!a._[1]) die("render needs a .sfxr.json file, an sfxr.me URL or a base58 code");
+    if (!a._[1]) die("render needs a .sfxr.json or .recipe.json file, an sfxr.me URL or a base58 code");
+    if (fs.existsSync(a._[1])) {
+      let data;
+      try { data = JSON.parse(fs.readFileSync(a._[1], "utf8")); } catch (e) { die(`${a._[1]} is not valid JSON: ${e.message}`); }
+      if (data.engine === "layer") {
+        if (baseSeed !== null) data.seed = baseSeed;
+        const fallback = a._[1].replace(/(\.recipe)?\.json$/i, "") + ".wav";
+        results.push(writeCinematic(data, outPaths(a.out, 1, fallback)[0], { source: a._[1] }, opts));
+        report(results, a.json);
+        return;
+      }
+    }
     const p = applySets(loadSource(a._[1]), a.set);
     let seed = baseSeed;
     if (seed === null && fs.existsSync(a._[1])) seed = JSON.parse(fs.readFileSync(a._[1], "utf8")).seed;

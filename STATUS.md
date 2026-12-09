@@ -1,8 +1,24 @@
 # Status
 
-## START HERE (handoff 2026-12-09)
+## START HERE (update 2026-12-09, later session)
 
-**Next session: build PLAN.md, milestone 1 first** (DSP core + layered engine, test with sub_boom and riser_noise so Rudy hears quality early).
+**Milestone 1 is built (not committed yet).** Waiting on Rudy's verdict on the six test sounds in
+`test-platformer/audio/cinematic/` (sub_boom_1..3, riser_noise_1..3, all played for him).
+Next: milestone 2 (FX chain: reverb, delay, distortion, compressor, EQ, reverse, fade, `--fx`, `fx` command).
+
+### Milestone 1 (built)
+- `sfx-cli/dsp/`: rng, curve (automation + envelopes, shapes lin/exp/curvature), osc (polyBLEP saw/square,
+  sine, triangle, supersaw, 2-op FM, metallic), noise (white/pink/brown, stereo), filter (SVF lp/hp/bp/notch/peak,
+  12/24 dB), mix (pan, tanh drive, lookahead limiter, normalize, stats), wav (16/24-bit, any channels).
+- `sfx-cli/engines/layer.js`: renders a recipe; master ops for now: gain, normalize, limit. Unknown fx are
+  skipped with a note.
+- `sfx-cli/recipes/cinematic.js`: presets sub_boom, riser_noise (seeded, `--length`, `--intensity`).
+- CLI: `sfx gen sub_boom`, `sfx render x.recipe.json` (exact re-render verified with cmp), presets list both engines.
+- Measured: booms >95% energy below 250 Hz; risers had sub mud, fixed with an HP on the swell layer.
+- Small deviation from PLAN.md: no env.js; envelopes are curves (dsp/curve.js). Retro code still lives in sfx.js
+  (engines/retro.js move not done).
+
+## Earlier handoff (2026-12-09)
 
 ### Done this session
 - Cloned jsfxr into `jsfxr/` (untouched, gitignored; re-clone from https://github.com/chr15m/jsfxr if missing).
@@ -32,6 +48,8 @@
 
 ### How to test
 ```
+node sfx-cli/sfx.js gen sub_boom --count 3 --seed 1 -o test-platformer/audio/cinematic/sub_boom_{n}.wav --play
+node sfx-cli/sfx.js render test-platformer/audio/cinematic/sub_boom_1.recipe.json -o r.wav   # identical (cmp)
 node sfx-cli/sfx.js gen coin --play
 node sfx-cli/sfx.js gen explosion --count 3 --seed 1 -o test-platformer/audio/sfx/boom_{n}.wav
 node sfx-cli/sfx.js render <file>.sfxr.json -o r.wav   # should be byte-identical (cmp)
