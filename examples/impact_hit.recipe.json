@@ -1,0 +1,200 @@
+{
+  "engine": "layer",
+  "length": 4,
+  "seed": 7,
+  "rate": 48000,
+  "bits": 24,
+  "layers": [
+    {
+      "name": "body",
+      "source": {
+        "type": "triangle",
+        "freq": [
+          [
+            0,
+            120.7
+          ],
+          [
+            0.297,
+            40.93
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.001,
+          1,
+          -5
+        ],
+        [
+          0.71,
+          0
+        ]
+      ],
+      "drive": 0.64,
+      "gain": -4
+    },
+    {
+      "name": "sub",
+      "source": {
+        "type": "sine",
+        "freq": [
+          [
+            0,
+            85.43
+          ],
+          [
+            0.562,
+            33.73
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1
+        ],
+        [
+          0.08,
+          1,
+          -3
+        ],
+        [
+          1.74,
+          0
+        ]
+      ],
+      "drive": 0.44,
+      "gain": 0
+    },
+    {
+      "name": "crack",
+      "source": {
+        "type": "noise",
+        "color": "white"
+      },
+      "filter": {
+        "type": "bp",
+        "cutoff": [
+          [
+            0,
+            4106.65
+          ],
+          [
+            0.08,
+            1200
+          ]
+        ],
+        "q": 0.9
+      },
+      "env": [
+        [
+          0,
+          1,
+          -6
+        ],
+        [
+          0.178,
+          0
+        ]
+      ],
+      "gain": -2
+    },
+    {
+      "name": "metal",
+      "source": {
+        "type": "metallic",
+        "freq": 351.56
+      },
+      "filter": [
+        {
+          "type": "hp",
+          "cutoff": 2800,
+          "q": 0.7
+        },
+        {
+          "type": "lp",
+          "cutoff": 12000,
+          "q": 0.7
+        }
+      ],
+      "env": [
+        [
+          0,
+          1,
+          -5
+        ],
+        [
+          0.347,
+          0
+        ]
+      ],
+      "gain": -13.4
+    },
+    {
+      "name": "rumble",
+      "source": {
+        "type": "noise",
+        "color": "brown"
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": [
+          [
+            0,
+            400
+          ],
+          [
+            4,
+            60
+          ]
+        ],
+        "q": 0.8,
+        "slope": 24
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.02,
+          1,
+          -3
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "gain": -8.94
+    }
+  ],
+  "master": [
+    "reverb huge wet=0.33 lowcut=180",
+    "eq lowcut 25",
+    "normalize -6",
+    "gain 4.8",
+    "limit -1 release=200"
+  ],
+  "tail": 2.5,
+  "info": {
+    "preset": "impact_hit",
+    "duration": 5.895,
+    "peak_db": -1.2,
+    "rms_db": -21.6,
+    "crest_db": 20.4,
+    "dc": 0,
+    "width": 0.117,
+    "correlation": 0.766,
+    "clipped": 0
+  }
+}

@@ -17,6 +17,25 @@ Trailer hits, risers and whooshes, footsteps, UI clicks, spells, weapons, weathe
 - **Local and dependency-light.** Plain Node.js. The only package is jsfxr. The studio page runs on
   your own machine and only answers on 127.0.0.1.
 
+## Listen
+
+Twelve sounds made with sfx studio. Open a link to play it.
+
+| Sound | Listen | Recipe | Made with |
+|---|---|---|---|
+| Trailer impact | [impact_hit.mp3](examples/impact_hit.mp3) | [json](examples/impact_hit.recipe.json) | `sfx gen impact_hit --seed 7` |
+| Braam | [braam.mp3](examples/braam.mp3) | [json](examples/braam.recipe.json) | `sfx gen braam --seed 3` |
+| Synth riser | [riser_synth.mp3](examples/riser_synth.mp3) | [json](examples/riser_synth.recipe.json) | `sfx gen riser_synth --seed 5` |
+| Whoosh | [whoosh.mp3](examples/whoosh.mp3) | [json](examples/whoosh.recipe.json) | `sfx gen whoosh --seed 4` |
+| Gravel footstep | [footstep_gravel.mp3](examples/footstep_gravel.mp3) | [json](examples/footstep_gravel.recipe.json) | `sfx gen footstep_gravel --seed 3` |
+| Menu confirm | [ui_confirm.mp3](examples/ui_confirm.mp3) | [json](examples/ui_confirm.recipe.json) | `sfx gen ui_confirm --seed 2` |
+| Level up | [level_up.mp3](examples/level_up.mp3) | [json](examples/level_up.recipe.json) | `sfx gen level_up --seed 4` |
+| Sword clash | [sword_clash.mp3](examples/sword_clash.mp3) | [json](examples/sword_clash.recipe.json) | `sfx gen sword_clash --seed 6` |
+| Gunshot | [gunshot.mp3](examples/gunshot.mp3) | [json](examples/gunshot.recipe.json) | `sfx gen gunshot --seed 3` |
+| Fireball | [fireball.mp3](examples/fireball.mp3) | [json](examples/fireball.recipe.json) | `sfx gen fireball --seed 8` |
+| Rain | [rain.mp3](examples/rain.mp3) | [json](examples/rain.recipe.json) | `sfx gen rain --seed 2` |
+| Retro coin | [retro_coin.mp3](examples/retro_coin.mp3) | [json](examples/retro_coin.sfxr.json) | `sfx gen retro:pickupCoin --seed 5` |
+
 ## Install
 
 You need [Node.js](https://nodejs.org/) 16 or newer.

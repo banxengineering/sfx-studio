@@ -1,0 +1,218 @@
+{
+  "engine": "layer",
+  "length": 1.2,
+  "seed": 3,
+  "rate": 48000,
+  "bits": 24,
+  "layers": [
+    {
+      "name": "crack",
+      "source": {
+        "type": "noise",
+        "color": "white",
+        "stereo": false
+      },
+      "filter": {
+        "type": "hp",
+        "cutoff": 1223.2,
+        "q": 0.7
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.001,
+          1,
+          -6
+        ],
+        [
+          0.08,
+          0
+        ]
+      ],
+      "pan": 0,
+      "gain": 4
+    },
+    {
+      "name": "snap",
+      "source": {
+        "type": "noise",
+        "color": "white",
+        "stereo": false
+      },
+      "filter": {
+        "type": "hp",
+        "cutoff": 4000,
+        "q": 0.7
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.001,
+          1,
+          -6
+        ],
+        [
+          0.015,
+          0
+        ]
+      ],
+      "pan": 0,
+      "gain": -1.6
+    },
+    {
+      "name": "body",
+      "source": {
+        "type": "noise",
+        "color": "pink",
+        "stereo": false
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": 3184.29,
+        "q": 0.8
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.001,
+          1,
+          -5
+        ],
+        [
+          0.15,
+          0
+        ]
+      ],
+      "pan": 0,
+      "gain": -2
+    },
+    {
+      "name": "thump",
+      "source": {
+        "type": "sine",
+        "freq": [
+          [
+            0,
+            249.86
+          ],
+          [
+            0.05,
+            69.41
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.001,
+          1,
+          -4
+        ],
+        [
+          0.18,
+          0
+        ]
+      ],
+      "drive": 0.64,
+      "gain": -6
+    },
+    {
+      "name": "mech",
+      "source": {
+        "type": "metallic",
+        "freq": 722.48
+      },
+      "filter": {
+        "type": "hp",
+        "cutoff": 3000,
+        "q": 0.7
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.001,
+          1,
+          -6
+        ],
+        [
+          0.03,
+          0
+        ]
+      ],
+      "gain": -18
+    },
+    {
+      "name": "tail",
+      "offset": 0.01,
+      "source": {
+        "type": "noise",
+        "color": "pink"
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": [
+          [
+            0,
+            1500
+          ],
+          [
+            1.2,
+            200
+          ]
+        ],
+        "q": 0.7
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.01,
+          1,
+          -4
+        ],
+        [
+          0.96,
+          0
+        ]
+      ],
+      "gain": -11.6
+    }
+  ],
+  "master": [
+    "distort 0.58 mix=0.6",
+    "compress -18 6 attack=0.5 release=80",
+    "delay 123 fb=0.25 wet=0.2 tone=2500",
+    "reverb hall wet=0.12 lowcut=200",
+    "eq lowcut 40",
+    "normalize -1"
+  ],
+  "tail": 0.6,
+  "info": {
+    "preset": "gunshot",
+    "duration": 1.8,
+    "peak_db": -3.4,
+    "rms_db": -25.7,
+    "crest_db": 22.3,
+    "dc": 0.00003,
+    "width": 0.167,
+    "correlation": 0.665,
+    "clipped": 0
+  }
+}

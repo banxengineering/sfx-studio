@@ -1,0 +1,190 @@
+{
+  "engine": "layer",
+  "length": 5,
+  "seed": 2,
+  "rate": 48000,
+  "bits": 24,
+  "layers": [
+    {
+      "name": "hiss",
+      "source": {
+        "type": "noise",
+        "color": "pink"
+      },
+      "filter": [
+        {
+          "type": "hp",
+          "cutoff": 800,
+          "q": 0.7
+        },
+        {
+          "type": "lp",
+          "cutoff": 7400,
+          "q": 0.7
+        }
+      ],
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.4,
+          1
+        ],
+        [
+          4.6,
+          1
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "gain": -9.2
+    },
+    {
+      "name": "patter",
+      "source": {
+        "type": "crackle",
+        "density": 2200,
+        "decay": 2.5
+      },
+      "filter": {
+        "type": "bp",
+        "cutoff": 3601.38,
+        "q": 0.6
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.4,
+          1
+        ],
+        [
+          4.6,
+          1
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "gain": -4
+    },
+    {
+      "name": "drops",
+      "source": {
+        "type": "crackle",
+        "density": 39,
+        "decay": 6
+      },
+      "filter": {
+        "type": "bp",
+        "cutoff": 1460,
+        "q": 1.2
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.4,
+          1
+        ],
+        [
+          4.6,
+          1
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "gain": -4
+    },
+    {
+      "name": "splats",
+      "source": {
+        "type": "crackle",
+        "density": 14,
+        "decay": 12
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": 1200,
+        "q": 0.8
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.4,
+          1
+        ],
+        [
+          4.6,
+          1
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "gain": -8
+    },
+    {
+      "name": "low",
+      "source": {
+        "type": "noise",
+        "color": "brown"
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": 300,
+        "q": 0.7
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.4,
+          1
+        ],
+        [
+          4.6,
+          1
+        ],
+        [
+          5,
+          0
+        ]
+      ],
+      "gain": -18
+    }
+  ],
+  "master": [
+    "reverb room wet=0.1 lowcut=500",
+    "eq lowcut 40",
+    "normalize -3"
+  ],
+  "info": {
+    "preset": "rain",
+    "duration": 5,
+    "peak_db": -3,
+    "rms_db": -19.1,
+    "crest_db": 16.1,
+    "dc": 0,
+    "width": 0.501,
+    "correlation": -0.003,
+    "clipped": 0
+  }
+}

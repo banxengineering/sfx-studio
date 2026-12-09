@@ -1,0 +1,189 @@
+{
+  "engine": "layer",
+  "length": 1.2,
+  "seed": 6,
+  "rate": 48000,
+  "bits": 24,
+  "layers": [
+    {
+      "name": "strike",
+      "source": {
+        "type": "noise",
+        "color": "white",
+        "stereo": false
+      },
+      "filter": {
+        "type": "hp",
+        "cutoff": 2500,
+        "q": 0.7
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.001,
+          1,
+          -6
+        ],
+        [
+          0.03,
+          0
+        ]
+      ],
+      "pan": 0,
+      "gain": -0.2
+    },
+    {
+      "name": "clang",
+      "source": {
+        "type": "metallic",
+        "freq": 350.47
+      },
+      "filter": {
+        "type": "hp",
+        "cutoff": 1500,
+        "q": 0.7
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.001,
+          1,
+          -5
+        ],
+        [
+          0.35,
+          0
+        ]
+      ],
+      "gain": -4
+    },
+    {
+      "name": "ring",
+      "source": {
+        "type": "sine",
+        "freq": 1820.6
+      },
+      "am": {
+        "rate": 7.65,
+        "depth": 0.35
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -3
+        ],
+        [
+          1.2,
+          0
+        ]
+      ],
+      "gain": -4
+    },
+    {
+      "name": "ring 2",
+      "source": {
+        "type": "sine",
+        "freq": 2698.37
+      },
+      "am": {
+        "rate": 9.17,
+        "depth": 0.4
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -3
+        ],
+        [
+          0.84,
+          0
+        ]
+      ],
+      "gain": -9
+    },
+    {
+      "name": "ring 3",
+      "source": {
+        "type": "sine",
+        "freq": 5024.86
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -4
+        ],
+        [
+          0.48,
+          0
+        ]
+      ],
+      "gain": -14
+    },
+    {
+      "name": "grind",
+      "source": {
+        "type": "noise",
+        "color": "white"
+      },
+      "filter": {
+        "type": "bp",
+        "cutoff": 4141.53,
+        "q": 3
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -3
+        ],
+        [
+          0.12,
+          0
+        ]
+      ],
+      "gain": -12.4
+    }
+  ],
+  "master": [
+    "reverb plate wet=0.16 lowcut=800",
+    "eq lowcut 200",
+    "normalize -2"
+  ],
+  "tail": 0.6,
+  "info": {
+    "preset": "sword_clash",
+    "duration": 1.8,
+    "peak_db": -2,
+    "rms_db": -23.5,
+    "crest_db": 21.5,
+    "dc": 0,
+    "width": 0.079,
+    "correlation": 0.856,
+    "clipped": 0
+  }
+}

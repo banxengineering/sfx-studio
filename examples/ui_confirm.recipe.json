@@ -1,0 +1,135 @@
+{
+  "engine": "layer",
+  "length": 0.35,
+  "seed": 2,
+  "rate": 48000,
+  "bits": 24,
+  "layers": [
+    {
+      "name": "note 1",
+      "length": 0.291,
+      "source": {
+        "type": "fm",
+        "freq": 698.46,
+        "ratio": 2,
+        "index": [
+          [
+            0,
+            1.6
+          ],
+          [
+            0.291,
+            0.1
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -5
+        ],
+        [
+          0.291,
+          0
+        ]
+      ],
+      "gain": 0,
+      "pan": 0
+    },
+    {
+      "name": "note 2",
+      "offset": 0.059,
+      "length": 0.291,
+      "source": {
+        "type": "fm",
+        "freq": 880,
+        "ratio": 2,
+        "index": [
+          [
+            0,
+            1.6
+          ],
+          [
+            0.291,
+            0.1
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -5
+        ],
+        [
+          0.291,
+          0
+        ]
+      ],
+      "gain": 0,
+      "pan": 0
+    },
+    {
+      "name": "sparkle",
+      "offset": 0.059,
+      "length": 0.15,
+      "source": {
+        "type": "fm",
+        "freq": 1760.01,
+        "ratio": 3.5,
+        "index": [
+          [
+            0,
+            1.5
+          ],
+          [
+            0.15,
+            0.1
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -5
+        ],
+        [
+          0.15,
+          0
+        ]
+      ],
+      "gain": -14,
+      "pan": 0
+    }
+  ],
+  "master": [
+    "reverb room wet=0.12 lowcut=500",
+    "normalize -3"
+  ],
+  "tail": 0.3,
+  "info": {
+    "preset": "ui_confirm",
+    "duration": 0.65,
+    "peak_db": -3,
+    "rms_db": -18.6,
+    "crest_db": 15.6,
+    "dc": 0.00001,
+    "width": 0.04,
+    "correlation": 0.921,
+    "clipped": 0
+  }
+}

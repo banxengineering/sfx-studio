@@ -1,0 +1,234 @@
+{
+  "engine": "layer",
+  "length": 1.6,
+  "seed": 8,
+  "rate": 48000,
+  "bits": 24,
+  "layers": [
+    {
+      "name": "ignite",
+      "source": {
+        "type": "noise",
+        "color": "white"
+      },
+      "filter": {
+        "type": "bp",
+        "cutoff": [
+          [
+            0,
+            800
+          ],
+          [
+            0.345,
+            4000
+          ],
+          [
+            1.6,
+            1000
+          ]
+        ],
+        "q": 1.2
+      },
+      "env": [
+        [
+          0,
+          0,
+          3
+        ],
+        [
+          0.345,
+          1,
+          -4
+        ],
+        [
+          0.645,
+          0
+        ]
+      ],
+      "gain": -4
+    },
+    {
+      "name": "roar",
+      "source": {
+        "type": "noise",
+        "color": "brown"
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": [
+          [
+            0,
+            300
+          ],
+          [
+            0.345,
+            1260
+          ],
+          [
+            1.6,
+            250
+          ]
+        ],
+        "q": 1
+      },
+      "am": {
+        "rate": 7.8,
+        "depth": 0.3
+      },
+      "env": [
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0.345,
+          1,
+          -2
+        ],
+        [
+          1.6,
+          0
+        ]
+      ],
+      "drive": 0.48,
+      "gain": 0
+    },
+    {
+      "name": "flame",
+      "source": {
+        "type": "noise",
+        "color": "pink"
+      },
+      "filter": {
+        "type": "bp",
+        "cutoff": [
+          [
+            0,
+            600
+          ],
+          [
+            0.345,
+            1800
+          ],
+          [
+            1.6,
+            700
+          ]
+        ],
+        "q": 1
+      },
+      "env": [
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0.345,
+          1,
+          -2
+        ],
+        [
+          1.6,
+          0
+        ]
+      ],
+      "pan": [
+        [
+          0,
+          0.5
+        ],
+        [
+          1.6,
+          -0.5
+        ]
+      ],
+      "gain": -6
+    },
+    {
+      "name": "crackle",
+      "source": {
+        "type": "crackle",
+        "density": 152,
+        "decay": 1.5
+      },
+      "filter": {
+        "type": "hp",
+        "cutoff": 1500,
+        "q": 0.7
+      },
+      "env": [
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0.345,
+          1,
+          -2
+        ],
+        [
+          1.6,
+          0
+        ]
+      ],
+      "gain": -6
+    },
+    {
+      "name": "sub",
+      "source": {
+        "type": "sine",
+        "freq": [
+          [
+            0,
+            60
+          ],
+          [
+            0.345,
+            90
+          ],
+          [
+            1.6,
+            45
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0.345,
+          1,
+          -2
+        ],
+        [
+          1.6,
+          0
+        ]
+      ],
+      "gain": -9.6
+    }
+  ],
+  "master": [
+    "reverb hall wet=0.15 lowcut=200",
+    "eq lowcut 35",
+    "normalize -1"
+  ],
+  "tail": 0.6,
+  "info": {
+    "preset": "fireball",
+    "duration": 2.2,
+    "peak_db": -1,
+    "rms_db": -21,
+    "crest_db": 20,
+    "dc": 0,
+    "width": 0.408,
+    "correlation": 0.185,
+    "clipped": 0
+  }
+}

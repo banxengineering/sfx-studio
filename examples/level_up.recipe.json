@@ -1,0 +1,356 @@
+{
+  "engine": "layer",
+  "length": 1.4,
+  "seed": 4,
+  "rate": 48000,
+  "bits": 24,
+  "layers": [
+    {
+      "name": "note 1",
+      "source": {
+        "type": "supersaw",
+        "freq": 392,
+        "voices": 5,
+        "detune": 14,
+        "spread": 0.6
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": [
+          [
+            0,
+            5000
+          ],
+          [
+            1.4,
+            1200
+          ]
+        ],
+        "q": 0.8
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.005,
+          1,
+          -2
+        ],
+        [
+          1.4,
+          0
+        ]
+      ],
+      "gain": -4
+    },
+    {
+      "name": "note 2",
+      "offset": 0.08,
+      "source": {
+        "type": "supersaw",
+        "freq": 493.89,
+        "voices": 5,
+        "detune": 14,
+        "spread": 0.6
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": [
+          [
+            0,
+            5000
+          ],
+          [
+            1.32,
+            1200
+          ]
+        ],
+        "q": 0.8
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.005,
+          1,
+          -2
+        ],
+        [
+          1.32,
+          0
+        ]
+      ],
+      "gain": -5
+    },
+    {
+      "name": "note 3",
+      "offset": 0.16,
+      "source": {
+        "type": "supersaw",
+        "freq": 587.34,
+        "voices": 5,
+        "detune": 14,
+        "spread": 0.6
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": [
+          [
+            0,
+            5000
+          ],
+          [
+            1.24,
+            1200
+          ]
+        ],
+        "q": 0.8
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.005,
+          1,
+          -2
+        ],
+        [
+          1.24,
+          0
+        ]
+      ],
+      "gain": -6
+    },
+    {
+      "name": "note 4",
+      "offset": 0.24,
+      "source": {
+        "type": "supersaw",
+        "freq": 784,
+        "voices": 5,
+        "detune": 14,
+        "spread": 0.6
+      },
+      "filter": {
+        "type": "lp",
+        "cutoff": [
+          [
+            0,
+            5000
+          ],
+          [
+            1.16,
+            1200
+          ]
+        ],
+        "q": 0.8
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.005,
+          1,
+          -2
+        ],
+        [
+          1.16,
+          0
+        ]
+      ],
+      "gain": -7
+    },
+    {
+      "name": "bell 1",
+      "offset": 0.32,
+      "length": 1.08,
+      "source": {
+        "type": "fm",
+        "freq": 784,
+        "ratio": 3.5,
+        "index": [
+          [
+            0,
+            2.6
+          ],
+          [
+            1.08,
+            0.1
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -5
+        ],
+        [
+          1.08,
+          0
+        ]
+      ],
+      "gain": -6,
+      "pan": -0.4
+    },
+    {
+      "name": "bell 2",
+      "offset": 0.32,
+      "length": 1.08,
+      "source": {
+        "type": "fm",
+        "freq": 987.78,
+        "ratio": 3.5,
+        "index": [
+          [
+            0,
+            2.6
+          ],
+          [
+            1.08,
+            0.1
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -5
+        ],
+        [
+          1.08,
+          0
+        ]
+      ],
+      "gain": -6,
+      "pan": 0
+    },
+    {
+      "name": "bell 3",
+      "offset": 0.32,
+      "length": 1.08,
+      "source": {
+        "type": "fm",
+        "freq": 1174.67,
+        "ratio": 3.5,
+        "index": [
+          [
+            0,
+            2.6
+          ],
+          [
+            1.08,
+            0.1
+          ]
+        ]
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.002,
+          1,
+          -5
+        ],
+        [
+          1.08,
+          0
+        ]
+      ],
+      "gain": -6,
+      "pan": 0.4
+    },
+    {
+      "name": "sub",
+      "source": {
+        "type": "sine",
+        "freq": 196
+      },
+      "env": [
+        [
+          0,
+          0
+        ],
+        [
+          0.01,
+          1,
+          -2
+        ],
+        [
+          1.4,
+          0
+        ]
+      ],
+      "gain": -10
+    },
+    {
+      "name": "shimmer",
+      "source": {
+        "type": "noise",
+        "color": "white"
+      },
+      "filter": {
+        "type": "hp",
+        "cutoff": 8000,
+        "q": 0.7
+      },
+      "am": {
+        "rate": 14,
+        "depth": 0.6
+      },
+      "env": [
+        [
+          0,
+          0,
+          2
+        ],
+        [
+          0.32,
+          1,
+          -2
+        ],
+        [
+          1.4,
+          0
+        ]
+      ],
+      "gain": -16.4
+    }
+  ],
+  "master": [
+    "chorus 0.3",
+    "reverb hall wet=0.25 lowcut=300",
+    "normalize -2"
+  ],
+  "tail": 1,
+  "info": {
+    "preset": "level_up",
+    "duration": 2.4,
+    "peak_db": -2,
+    "rms_db": -21.7,
+    "crest_db": 19.7,
+    "dc": 0,
+    "width": 0.232,
+    "correlation": 0.537,
+    "clipped": 0
+  }
+}
