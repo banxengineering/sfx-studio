@@ -66,8 +66,31 @@ kbd + kbd { margin-left: 2px; }
 }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .presets { padding: 18px 10px; overflow-y: auto; }
-.presets h2 { padding: 0 10px 8px; }
-.presets h2:not(:first-child) { margin-top: 18px; }
+.presets { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; }
+.preset-search { display: flex; gap: 6px; padding: 0 4px 6px; position: sticky; top: -12px; background: var(--panel); z-index: 1; padding-top: 2px; }
+.preset-search input {
+  flex: 1; min-width: 0; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 9px;
+  padding: 7px 10px; outline: none; font-size: 13px;
+}
+.preset-search input:focus { border-color: var(--accent-2); }
+.preset-search input::placeholder { color: var(--dim); }
+.icon-btn.small { width: 32px; height: 32px; flex: none; }
+.no-match { color: var(--dim); font-size: 12px; padding: 4px 10px; margin: 0; }
+.tree-group + .tree-group { margin-top: 10px; }
+.group-head, .cat-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; cursor: pointer; text-align: left;
+  border-radius: 8px; padding: 6px 10px;
+}
+.group-head { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.group-head:hover, .cat-head:hover { background: var(--panel-2); }
+.cat-head { color: var(--text); font-size: 13px; padding: 7px 10px; }
+.cat-head .count, .group-head .count { margin-left: auto; font: 11px var(--mono); color: var(--dim); letter-spacing: 0; }
+.chev { width: 10px; height: 10px; flex: none; color: var(--dim); transition: transform .15s; }
+.open > .group-head .chev, .open > .cat-head .chev { transform: rotate(90deg); }
+.tree-group:not(.open) > .group-body, .tree-cat:not(.open) > .preset-list { display: none; }
+.tree-cat.has-on > .cat-head { color: var(--accent); }
+.tree-cat > .preset-list { padding-left: 10px; margin-bottom: 4px; }
+.preset-list li mark { background: none; color: var(--accent); }
 .preset-list { list-style: none; margin: 0; padding: 0; }
 .preset-list li {
   padding: 8px 10px; border-radius: 9px; cursor: pointer; color: var(--muted);

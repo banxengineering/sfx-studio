@@ -4,20 +4,7 @@
 // a length and an intensity (0..1) into a fixed layer recipe. Each seed is a new
 // take of the same sound, so a few seeds make a round-robin set (footsteps!).
 
-const r2 = (x) => Math.round(x * 100) / 100;
-const r3 = (x) => Math.round(x * 1000) / 1000;
-const at = (t, L) => r3(Math.max(0, Math.min(L, t)));
-const semi = (f, s) => r2(f * Math.pow(2, s / 12));
-
-// Instant attack, curved decay to silence at "dur" (k = curvature, more negative = snappier).
-const hit = (dur, k = -6, a = 0.001) => [[0, 0], [r3(a), 1, k], [r3(Math.max(a + 0.001, dur)), 0]];
-
-// A short FM tone: ratio 2 = clean chime, 3.5 = bell.
-const chime = (name, f, dur, { offset = 0, ratio = 2, index = 2, gain = 0, pan = 0 } = {}) => ({
-  name, ...(offset ? { offset: r3(offset) } : {}), length: r3(dur),
-  source: { type: "fm", freq: r2(f), ratio, index: [[0, index], [r3(dur), 0.1]] },
-  env: hit(dur, -5, 0.002), gain: r2(gain), pan: r2(pan),
-});
+const { r2, r3, at, semi, hit, chime, grit } = require("./helpers");
 
 // ---------- footsteps ----------
 // One step = heel strike, then toe a few tens of ms later, a low body thump, and
@@ -50,13 +37,6 @@ function footstep(s) {
     },
   };
 }
-
-// Grit: a burst of crackle that thins out over "dur".
-const grit = (name, offset, dur, density, decay, filter, gain, pan, att = 0.002) => ({
-  name, ...(offset ? { offset } : {}),
-  source: { type: "crackle", density: [[0, density], [r3(dur), r2(density * 0.1)]], decay },
-  filter, env: hit(dur, -3, att), pan, gain: r2(gain),
-});
 
 const PRESETS = {
   // ---------- menu / UI ----------

@@ -1,6 +1,43 @@
 # Status
 
-## START HERE (2026-12-09, seventh session: boom replica + more game presets)
+## START HERE (2026-12-09, eighth session: full preset library + folding sidebar)
+
+Rudy: "finish all presets and I will then test... if you need to add accordion and collapse do so".
+Committed locally, **nothing pushed**. He has not heard any of it yet.
+
+- **68 new presets, 118 total** (26 cinematic, 92 game) + 11 retro. Every preset now has a `category`.
+  - Cinematic: reverse_boom, metal_hit, trailer_stomp, suspense_pulse.
+  - UI & menus: ui_toggle, ui_slider, ui_typing, ui_purchase, ui_open, ui_countdown.
+  - Rewards: powerup, heal, achievement, checkpoint, key_pickup, game_over.
+  - Footsteps & movement: jump, land. Combat: sword_clash, shield_block, arrow_shot, arrow_impact, gunshot,
+    shotgun, reload, bullet_impact. Magic: fireball, ice_spell, lightning, dark_spell.
+  - Sci-fi: laser_blast, teleport, force_field, computer_beeps, alarm, robot_servo, energy_charge, warp_jump,
+    scanner, spaceship_hum. Foley: door_slam, chest_open, lever, button_press, crate_break, rock_break,
+    mining_hit, dig, bounce, bubble_pop, page_turn, eat_crunch.
+  - Environment: rain, wind, thunder, stream, cave_drips, birds, crickets, ocean_waves (not seamless loops).
+    Creatures: monster_growl, creature_squeal, slime, insect_buzz, wing_flap. Vehicles: car_engine, jet_flyby, helicopter.
+- **Files**: new `recipes/helpers.js` (shared r2/at/hit/chime/grit/burst/wander/scatter/mono/bed; game.js now
+  uses it), `recipes/ui.js`, `combat.js`, `scifi.js`, `foley.js`, `world.js`. Categories for older presets: the
+  CATEGORY map in cinematic.js. `build()` now clamps curve times that a very short length pushes backwards
+  (fixed 0.02 s errors in sub_boom, riser_noise, riser_shepard, taiko_hit, sword_draw; valid curves untouched).
+- **UI sidebar**: Cinematic / Game / Retro fold, each category folds (chevron + count). Search box on top
+  (`/` focuses, Enter picks the first match, Esc clears; matches name, description, category). Folds are saved
+  in localStorage; the category of the current sound opens on start. Collapse-all button. Engine tag shows the
+  category ("game · combat · 48 kHz stereo"). CLI `presets` lists by category. Server meta sends `category`.
+- **Checked**: all 118 presets x 12 cases (5 seeds, length 0.02/0.15/10, intensity 0/1, pitch +-12): no errors,
+  NaN or clipping (only DC readings on 20 ms slices of low rumbles). The 50 old presets are byte-identical.
+  Band energy per new preset looked at; gunshot brightened and wind's sub cut after that. npm test passes.
+  Playwright: tree, folds, search, Enter, collapse-all, reload persistence, no page errors.
+- **Takes**: 2 per new preset in `test-platformer/audio/game/` and `test-platformer/audio/cinematic/`.
+- Rudy's old UI server (port 5177, `--out test-platformer/audio/ui`) was still running old server code;
+  Claude was not allowed to restart it. **Rudy must restart it** or the sidebar won't group.
+
+### Next steps
+1. Rudy restarts the UI, tests the presets, gives verdicts; tune from them (tuning so far is by numbers only).
+2. Still open from before: A/B explosion_rolling vs his reference; seamless loop option (rain, wind, fire,
+   hums); `sfx analyze`; sample layer.
+
+## Earlier (2026-12-09, seventh session: boom replica + more game presets)
 
 "continue polishing", then mid-session Rudy sent a reference boom (`C:\Users\rudy\Downloads\boom explosion example.wav`,
 3.1 s, 48 kHz stereo) and asked "can you replicate this?". Committed locally, **nothing pushed**. He has not heard any of it.

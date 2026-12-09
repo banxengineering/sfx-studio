@@ -616,10 +616,114 @@ const PRESETS = {
       };
     },
   },
+
+  // Reverse boom: a hit and its reverb played backwards, sucking in to a dead stop.
+  // Lead-in for a cut or a drop.
+  reverse_boom: {
+    length: 2.5,
+    describe: "reversed boom: a hit's tail sucked backwards into a sudden stop",
+    build(p, L, I) {
+      const f0 = r2(p.range(80, 110));
+      return {
+        layers: [
+          { name: "sub", source: { type: "sine", freq: [[0, f0], [at(0.6, L), r2(p.range(30, 38))]] }, env: [[0, 0], [0.003, 1, -3], [at(L * 0.8, L), 0]], drive: r2(0.2 + 0.3 * I), gain: 0 },
+          { name: "blast", source: { type: "noise", color: "white" }, filter: { type: "lp", cutoff: [[0, 9000], [at(0.3, L), 1500], [L, 200]], q: 0.8 },
+            env: [[0, 0], [0.002, 1, -4], [at(L * 0.7, L), 0]], gain: -4, fx: [`reverb huge wet=${r2(p.range(0.4, 0.55))} lowcut=150`] },
+          { name: "metal", source: { type: "metallic", freq: r2(p.range(250, 400)) }, filter: { type: "bp", cutoff: 2500, q: 1 }, env: [[0, 0], [0.002, 1, -4], [at(L * 0.6, L), 0]], gain: r2(-14 + 4 * I) },
+        ],
+        master: ["reverse", "eq lowcut 25", "normalize -1"],
+        tail: 0,
+      };
+    },
+  },
+
+  // Metal hit: a trailer slam on a huge steel plate: clang, sub and a long ringing tail.
+  metal_hit: {
+    length: 3.5,
+    describe: "trailer metal slam: huge steel clang over a sub, ringing out in a hall",
+    build(p, L, I) {
+      const m = r2(p.range(140, 220)), f = r2(p.range(300, 480));
+      return {
+        layers: [
+          { name: "clang", source: { type: "metallic", freq: m }, filter: [{ type: "hp", cutoff: 400, q: 0.7 }, { type: "lp", cutoff: [[0, 12000], [L, 3000]], q: 0.7 }],
+            env: [[0, 0], [0.002, 1, -4], [at(L * 0.9, L), 0]], gain: 0 },
+          { name: "ring", source: { type: "sine", freq: f }, am: { rate: r2(p.range(2, 4)), depth: 0.3 }, env: [[0, 0], [0.003, 1, -3], [L, 0]], gain: -8 },
+          { name: "ring 2", source: { type: "sine", freq: r2(f * p.range(2.6, 2.9)) }, am: { rate: r2(p.range(3, 6)), depth: 0.3 }, env: [[0, 0], [0.003, 1, -3], [at(L * 0.6, L), 0]], gain: -12 },
+          { name: "sub", source: { type: "sine", freq: [[0, r2(p.range(70, 90))], [at(0.5, L), r2(p.range(32, 40))]] }, env: [[0, 0], [0.003, 1, -3], [at(1.5, L), 0]], drive: r2(0.3 + 0.4 * I), gain: -2 },
+          { name: "crack", source: { type: "noise", color: "white" }, filter: { type: "hp", cutoff: 1500, q: 0.7 }, env: [[0, 1, -6], [at(0.06, L), 0]], gain: r2(-8 + 4 * I) },
+        ],
+        master: [`distort ${r2(0.15 + 0.2 * I)} mix=0.3`, `reverb hall wet=${r2(p.range(0.25, 0.35))} size=0.9 lowcut=200`, "eq lowcut 25",
+          "normalize -6", `gain ${r2(3 + 3 * I)}`, "limit -1 release=150"],
+        tail: 2,
+      };
+    },
+  },
+
+  // Trailer stomp: the stomp-clap of modern trailers: low kick thump, a big clap, a room.
+  trailer_stomp: {
+    length: 1.5,
+    describe: "trailer stomp + clap: heavy kick thump and a wide hand clap in a big room",
+    build(p, L, I) {
+      const f = r2(p.range(50, 65)), claps = [0, 0.008, 0.017, 0.024].map((t) => r3(t * p.range(0.8, 1.2)));
+      return {
+        layers: [
+          { name: "stomp", source: { type: "sine", freq: [[0, r2(f * 3)], [0.04, f]] }, env: [[0, 0], [0.002, 1, -4], [at(0.5, L), 0]], drive: r2(0.3 + 0.4 * I), gain: 0 },
+          { name: "wood", source: { type: "noise", color: "pink", stereo: false }, filter: { type: "lp", cutoff: 900, q: 0.8 }, env: [[0, 0], [0.002, 1, -5], [at(0.12, L), 0]], gain: -4 },
+          ...claps.map((t, i) => ({ name: `clap ${i + 1}`, ...(t ? { offset: t } : {}), length: 0.2, source: { type: "noise", color: "white" },
+            filter: { type: "bp", cutoff: r2(p.range(1000, 1600)), q: 1.2 }, env: [[0, 0], [0.001, 1, -6], [i === 3 ? 0.18 : 0.012, 0]], pan: r2((i - 1.5) * 0.25), gain: r2(-4 + 2 * I) })),
+        ],
+        master: [`reverb room wet=${r2(p.range(0.25, 0.35))} size=0.8 lowcut=200`, "eq lowcut 30", "normalize -6", `gain ${r2(3 + 3 * I)}`, "limit -1 release=100"],
+        tail: 1,
+      };
+    },
+  },
+
+  // Suspense pulse: a low ticking pulse with a filtered bass under it, for scenes that wait.
+  suspense_pulse: {
+    length: 6,
+    describe: "suspense bed: low pulsing bass and ticks that build slowly (intensity = faster)",
+    build(p, L, I) {
+      const f = p.pick([41.2, 43.65, 46.25, 49]), T = r3(60 / (p.range(80, 90) + 50 * I) / 2);
+      const pulse = [[0, 0]], tick = [[0, 0]];
+      for (let t = 0, k = 0; t + T <= L; t += T, k++) {
+        pulse.push([r3(t), 0], [r3(t + 0.005), 1, -3], [r3(t + T * 0.9), 0]);
+        if (k % 2) tick.push([r3(t), 0], [r3(t + 0.0005), 1, -8], [r3(t + 0.03), 0]);
+      }
+      if (pulse.length === 1) pulse.push([0.005, 1, -3], [L, 0]);
+      if (tick.length === 1) tick.push([0, 0]);
+      const swell = [[0, r2(-10 + 2 * I)], [L, 0]];
+      return {
+        layers: [
+          { name: "bass", source: { type: "saw", freq: f }, filter: { type: "lp", cutoff: [[0, 200], [L, r2(500 + 600 * I)]], q: 2 }, env: pulse, gain: swell },
+          { name: "sub", source: { type: "sine", freq: f }, env: pulse, gain: -4 },
+          { name: "tick", source: { type: "noise", color: "white", stereo: false }, filter: { type: "bp", cutoff: r2(p.range(3000, 5000)), q: 3 }, env: tick, gain: -10 },
+          { name: "drone", source: { type: "supersaw", freq: r2(f * 4), voices: 5, detune: 10, spread: 0.8 }, filter: { type: "lp", cutoff: [[0, 300], [L, 1500]], q: 1 },
+            env: [[0, 0, 2], [L, 1]], gain: -14 },
+        ],
+        master: ["reverb hall wet=0.2 lowcut=200", "eq lowcut 30", "normalize -1"],
+        tail: 1,
+      };
+    },
+  },
 };
 
-// Game presets (UI, footsteps, foley) live in recipes/game.js: same contract, group "game".
-Object.assign(PRESETS, require("./game").PRESETS);
+// Game presets live in their own files: same contract, group "game".
+for (const file of ["./game", "./ui", "./combat", "./scifi", "./foley", "./world"]) Object.assign(PRESETS, require(file).PRESETS);
+
+// Sidebar categories for presets that don't set their own (the UI folds each one).
+const CATEGORY = {
+  "Hits & booms": ["sub_boom", "impact_hit", "braam", "explosion", "explosion_rolling", "taiko_hit", "metal_hit", "trailer_stomp", "cymbal_crash"],
+  "Risers & transitions": ["riser_noise", "riser_synth", "riser_shepard", "downlifter", "reverse_cymbal", "reverse_boom", "whoosh", "transition_swell"],
+  "Tension & horror": ["tension_drone", "suspense_pulse", "heartbeat", "horror_stinger", "ticking_clock"],
+  "Cinematic FX": ["glitch_stutter", "power_down", "magic_sparkle", "sword_draw"],
+  "UI & menus": ["ui_click", "ui_hover", "ui_confirm", "ui_back", "ui_error", "ui_notify", "ui_swipe"],
+  "Rewards": ["item_pickup", "coin_collect", "level_up"],
+  "Footsteps & movement": ["footstep_dirt", "footstep_grass", "footstep_gravel", "footstep_snow", "footstep_stone", "footstep_wood", "footstep_metal"],
+  "Combat": ["sword_swing", "punch_hit", "hurt", "body_fall"],
+  "Foley": ["chop_wood", "knife_slice", "knife_chop", "door_creak", "glass_break"],
+  "Environment": ["water_splash", "fire"],
+};
+for (const [cat, names] of Object.entries(CATEGORY)) for (const n of names) if (PRESETS[n] && !PRESETS[n].category) PRESETS[n].category = cat;
 
 // Clamp a time to the sound length (presets keep their shapes when "length" is short).
 function at(t, L) { return r3(Math.max(0, Math.min(L, t))); }
@@ -765,7 +869,20 @@ function build(name, seed, opts = {}) {
   const pitch = opts.pitch !== undefined ? +opts.pitch : 0;
   if (!(pitch >= -24 && pitch <= 24)) throw new Error("--pitch must be between -24 and 24 semitones");
   if (pitch) transpose(body.layers, pitch);
+  body.layers.forEach(fixCurveTimes);
   return { engine: "layer", length, seed, rate: 48000, bits: 24, ...body };
+}
+
+// A very short length can squeeze a preset's fixed times (attack 0.01 s, ...) past later ones that
+// are clamped to the length. Clamp each curve's times so they never go backwards. A curve that is
+// already in order is left exactly as it was.
+function fixCurveTimes(obj) {
+  if (!obj || typeof obj !== "object") return;
+  for (const [k, v] of Object.entries(obj)) {
+    if (Array.isArray(v) && v.length && v.every((pt) => Array.isArray(pt) && typeof pt[0] === "number")) {
+      for (let i = 1; i < v.length; i++) if (v[i][0] < v[i - 1][0]) v[i] = [v[i - 1][0], ...v[i].slice(1)];
+    } else if (k !== "fx" && typeof v === "object") fixCurveTimes(v);
+  }
 }
 
 module.exports = { PRESETS, build, applyLayerEdits, addLayers, ADD_TYPES, names: Object.keys(PRESETS) };

@@ -16,7 +16,7 @@
     <span>sfx <b>studio</b></span>
   </div>
   <div class="top-right">
-  <div class="keys"><kbd>Space</kbd> play <kbd>N</kbd> new seed <kbd>←</kbd><kbd>→</kbd> seed <kbd>R</kbd> reverse <kbd>E</kbd> export</div>
+  <div class="keys"><kbd>Space</kbd> play <kbd>N</kbd> new seed <kbd>←</kbd><kbd>→</kbd> seed <kbd>R</kbd> reverse <kbd>E</kbd> export <kbd>/</kbd> search</div>
   <div class="about-wrap">
     <button class="btn small" id="about-btn" aria-expanded="false">About</button>
     <div class="menu about" id="about-menu" hidden>
@@ -30,12 +30,14 @@
 
 <main class="layout">
   <aside class="presets panel">
-    <h2>Cinematic</h2>
-    <ul id="list-cinematic" class="preset-list"></ul>
-    <h2>Game</h2>
-    <ul id="list-game" class="preset-list"></ul>
-    <h2>Retro</h2>
-    <ul id="list-retro" class="preset-list"></ul>
+    <div class="preset-search">
+      <input id="preset-filter" type="search" placeholder="Search sounds" spellcheck="false" autocomplete="off" title="Search (/)">
+      <button class="icon-btn small" id="fold-all" title="Collapse all categories">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 14l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div id="preset-tree"></div>
+    <p class="no-match" id="no-match" hidden>No sounds match.</p>
   </aside>
 
   <section class="stage">

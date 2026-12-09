@@ -27,7 +27,7 @@ const RETRO_KNOBS = ["p_base_freq", "p_freq_ramp", "p_env_attack", "p_env_sustai
 function meta() {
   return {
     retro: retro.PRESETS,
-    cinematic: Object.entries(cinematic.PRESETS).map(([name, p]) => ({ name, describe: p.describe, length: p.length, group: p.group || "cinematic" })),
+    cinematic: Object.entries(cinematic.PRESETS).map(([name, p]) => ({ name, describe: p.describe, length: p.length, group: p.group || "cinematic", category: p.category || "Other" })),
     effects: Object.fromEntries(Object.entries(fxdsp.EFFECTS).map(([k, v]) => [k, v.usage])),
     retroKnobs: RETRO_KNOBS.map((k) => ({ key: k, help: retro.PARAM_HELP[k], signed: retro.SIGNED.has(k) })),
     exportDir: defaultExportDir,

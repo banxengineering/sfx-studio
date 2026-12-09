@@ -169,7 +169,16 @@ function main() {
     console.log("retro:\n  " + PRESETS.join("\n  "));
     for (const g of ["cinematic", "game"]) {
       console.log(g + ":");
-      for (const [k, v] of Object.entries(cinematic.PRESETS)) if ((v.group || "cinematic") === g) console.log("  " + k.padEnd(18) + v.describe);
+      const cats = new Map();
+      for (const [k, v] of Object.entries(cinematic.PRESETS)) {
+        if ((v.group || "cinematic") !== g) continue;
+        if (!cats.has(v.category)) cats.set(v.category, []);
+        cats.get(v.category).push([k, v]);
+      }
+      for (const [cat, list] of cats) {
+        console.log("  " + (cat || "other").toLowerCase() + ":");
+        for (const [k, v] of list) console.log("    " + k.padEnd(18) + v.describe);
+      }
     }
     return;
   }

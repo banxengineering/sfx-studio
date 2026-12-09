@@ -796,7 +796,8 @@ function selectPreset(engine, name, { seed } = {}) {
 function syncAll() {
   document.querySelectorAll(".preset-list li").forEach((li) => li.classList.toggle("on", li.dataset.name === state.preset));
   const c = META.cinematic.find((x) => x.name === state.preset);
-  $("engine-tag").textContent = c ? `${c.group === "game" ? "game" : "cinematic"} · 48 kHz stereo` : "retro · jsfxr";
+  $("engine-tag").textContent = c ? `${c.group === "game" ? "game" : "cinematic"} · ${c.category.toLowerCase()} · 48 kHz stereo` : "retro · jsfxr";
+  document.querySelectorAll(".tree-cat").forEach((s) => s.classList.toggle("has-on", !!s.querySelector("li.on")));
   $("title").textContent = niceName(state.preset);
   $("describe").textContent = c ? c.describe : "8-bit game sound. Shape it with the knobs, or mutate for variations.";
   $("seed").value = state.seed;
@@ -822,22 +823,128 @@ async function exportNow() {
   } catch (e) { msg.className = "export-msg err"; msg.textContent = e.message; }
 }
 
+// ---------- preset sidebar: groups and categories that fold, plus search ----------
+// Open/closed state is kept in localStorage ("cinematic", "game/Combat", ...). Categories start closed;
+// the one holding the current sound opens on start. Searching shows every match, ignoring the folds.
+const OPEN_KEY = "sfx.open";
+let openSet = null;
+function loadOpen() {
+  try { const v = JSON.parse(localStorage.getItem(OPEN_KEY)); if (Array.isArray(v)) return new Set(v); } catch {}
+  return new Set(["cinematic", "game", "retro"]);
+}
+function saveOpen() { try { localStorage.setItem(OPEN_KEY, JSON.stringify([...openSet])); } catch {} }
+const CHEV = '<svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1.5l3.5 3.5L3 8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function foldable(cls, headCls, key, label, count) {
+  const sec = el("section", cls);
+  sec.dataset.key = key;
+  const head = el("button", headCls);
+  head.innerHTML = CHEV;
+  head.append(el("span", null, label), el("span", "count", String(count)));
+  head.setAttribute("aria-expanded", "false");
+  head.onclick = () => setOpen(sec, !sec.classList.contains("open"), true);
+  sec.append(head);
+  return sec;
+}
+function setOpen(sec, on, save) {
+  sec.classList.toggle("open", on);
+  sec.querySelector("button").setAttribute("aria-expanded", on);
+  if (!save || $("preset-filter").value.trim()) return;
+  if (on) openSet.add(sec.dataset.key); else openSet.delete(sec.dataset.key);
+  saveOpen();
+}
+
+function buildPresetTree() {
+  openSet = loadOpen();
+  const tree = $("preset-tree");
+  const item = (name, engine, describe) => {
+    const li = el("li", null, niceName(name));
+    li.dataset.name = name;
+    li.dataset.search = `${name} ${niceName(name)} ${describe || ""}`.toLowerCase();
+    if (describe) li.title = describe;
+    li.onclick = () => selectPreset(engine, name);
+    return li;
+  };
+  const groups = [
+    ["cinematic", "Cinematic", META.cinematic.filter((c) => c.group !== "game")],
+    ["game", "Game", META.cinematic.filter((c) => c.group === "game")],
+  ];
+  for (const [key, label, items] of groups) {
+    const g = foldable("tree-group", "group-head", key, label, items.length);
+    const body = el("div", "group-body");
+    const cats = new Map();
+    for (const it of items) { if (!cats.has(it.category)) cats.set(it.category, []); cats.get(it.category).push(it); }
+    for (const [cat, list] of cats) {
+      const c = foldable("tree-cat", "cat-head", `${key}/${cat}`, cat, list.length);
+      c.dataset.cat = cat.toLowerCase();
+      const ul = el("ul", "preset-list");
+      for (const it of list) ul.append(item(it.name, "cinematic", it.describe));
+      c.append(ul);
+      body.append(c);
+    }
+    g.append(body);
+    tree.append(g);
+  }
+  const r = foldable("tree-group", "group-head", "retro", "Retro · 8-bit", META.retro.length);
+  const body = el("div", "group-body"), c = el("section", "tree-cat open"), ul = el("ul", "preset-list");
+  for (const name of META.retro) ul.append(item(name, "retro", "8-bit jsfxr sound"));
+  c.append(ul); body.append(c); r.append(body); tree.append(r);
+  tree.querySelectorAll("section[data-key]").forEach((s) => setOpen(s, openSet.has(s.dataset.key), false));
+
+  $("preset-filter").placeholder = `Search ${META.cinematic.length + META.retro.length} sounds`;
+  $("preset-filter").oninput = filterPresets;
+  $("preset-filter").onkeydown = (e) => {
+    if (e.key === "Escape") { $("preset-filter").value = ""; filterPresets(); $("preset-filter").blur(); }
+    else if (e.key === "Enter") { const li = [...tree.querySelectorAll("li")].find((x) => !x.hidden); if (li) li.click(); }
+  };
+  $("fold-all").onclick = () => {
+    $("preset-filter").value = ""; filterPresets();
+    tree.querySelectorAll(".tree-cat[data-key]").forEach((s) => setOpen(s, false, true));
+  };
+}
+
+// Open the category that holds the current sound and scroll it into view.
+function revealPreset() {
+  const li = $("preset-tree").querySelector(`li[data-name="${CSS.escape(state.preset)}"]`);
+  if (!li) return;
+  for (let s = li.closest("section[data-key]"); s; s = s.parentElement.closest("section[data-key]")) setOpen(s, true, true);
+  li.scrollIntoView({ block: "nearest" });
+}
+
+function filterPresets() {
+  const q = $("preset-filter").value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+  const tree = $("preset-tree");
+  let any = false;
+  tree.querySelectorAll(".tree-cat").forEach((c) => {
+    let n = 0;
+    c.querySelectorAll("li").forEach((li) => {
+      const hay = li.dataset.search + " " + (c.dataset.cat || "");
+      const show = words.every((w) => hay.includes(w));
+      li.hidden = !show;
+      if (show) n++;
+    });
+    c.hidden = q && n === 0;
+    const cnt = c.querySelector(".cat-head .count");
+    if (cnt) cnt.textContent = q ? `${n}` : String(c.querySelectorAll("li").length);
+    if (n) any = true;
+  });
+  tree.querySelectorAll(".tree-group").forEach((g) => {
+    const n = [...g.querySelectorAll("li")].filter((li) => !li.hidden).length;
+    g.hidden = q && n === 0;
+    g.querySelector(".group-head .count").textContent = String(q ? n : g.querySelectorAll("li").length);
+  });
+  // While searching every match shows; clearing the search restores the saved folds.
+  tree.querySelectorAll("section[data-key]").forEach((s) => {
+    s.classList.toggle("open", q ? true : openSet.has(s.dataset.key));
+    s.querySelector("button").setAttribute("aria-expanded", s.classList.contains("open"));
+  });
+  $("no-match").hidden = !q || any;
+}
+
 // ---------- start ----------
 async function init() {
   META = await api("/api/meta");
-  const fill = (id, items, engine) => {
-    for (const it of items) {
-      const name = typeof it === "string" ? it : it.name;
-      const li = el("li", null, niceName(name));
-      li.dataset.name = name;
-      if (it.describe) li.title = it.describe;
-      li.onclick = () => selectPreset(engine, name);
-      $(id).append(li);
-    }
-  };
-  fill("list-cinematic", META.cinematic.filter((c) => c.group !== "game"), "cinematic");
-  fill("list-game", META.cinematic.filter((c) => c.group === "game"), "cinematic");
-  fill("list-retro", META.retro, "retro");
+  buildPresetTree();
   $("export-dir").value = META.exportDir;
   buildFxMenu();
 
@@ -877,6 +984,7 @@ async function init() {
     else if (e.key === "ArrowRight") stepSeed(1);
     else if (e.key === "e" || e.key === "E") exportNow();
     else if (e.key === "r" || e.key === "R") $("reverse").click();
+    else if (e.key === "/") { e.preventDefault(); $("preset-filter").focus(); $("preset-filter").select(); }
   });
   window.addEventListener("resize", () => { if (current) { waveCache = null; drawWave(); drawSpectrum(); } });
 
@@ -894,6 +1002,7 @@ async function init() {
   state.length = cin ? cin.length : META.cinematic[0].length;
   if (parseInt(hs, 10) > 0) state.seed = parseInt(hs, 10);
   syncAll();
+  revealPreset();
   playAfter = false;
   doRender();
 }
