@@ -154,6 +154,16 @@ async function doRender(extra = {}) {
     playAfter = false;
   } catch (e) {
     if (seq !== renderSeq) return;
+    // No sound for these settings (e.g. every layer muted): drop the old one so Play stays silent.
+    // The Layers panel stays up so the user can unmute.
+    stop();
+    current = null;
+    playAfter = false;
+    waveCache = null;
+    drawWave(); drawSpectrum();
+    $("bands").innerHTML = "";
+    $("stats").innerHTML = "";
+    $("download").removeAttribute("href");
     $("notes").innerHTML = "";
     $("notes").append(el("div", null, e.message));
   } finally {
