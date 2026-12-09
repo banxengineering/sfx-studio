@@ -431,6 +431,160 @@ const PRESETS = {
       };
     },
   },
+  // ---------- more foley / feedback ----------
+  coin_collect: {
+    length: 0.6, group: "game",
+    describe: "coin / gem collect (not retro): metal clink plus a bright two-note ding",
+    build(p, L, I) {
+      const f = p.pick([987.77, 1046.5, 1174.66, 1318.51]), up = p.pick([5, 7]), step = r3(Math.min(L * 0.4, p.range(0.05, 0.07)));
+      const m = r2(p.range(2200, 3200));
+      return {
+        layers: [
+          { name: "clink", source: { type: "metallic", freq: r2(m / 4) }, filter: { type: "hp", cutoff: 4000, q: 0.7 },
+            env: hit(at(0.12, L), -6, 0.0005), gain: r2(-8 + 4 * I) },
+          { name: "tick", source: { type: "sine", freq: m }, env: hit(at(0.05, L), -6, 0.0005), gain: -10 },
+          chime("ding 1", f, at(0.12, L), { ratio: 3.5, index: r2(1.2 + I), gain: -2 }),
+          chime("ding 2", semi(f, up), at(L - step, L), { offset: step, ratio: 3.5, index: r2(1.2 + I) }),
+          chime("body", semi(f, up - 12), at(L - step, L), { offset: step, ratio: 2, index: 0.6, gain: -12 }),
+        ],
+        master: ["reverb plate wet=0.14 lowcut=900", "normalize -3"], tail: 0.4,
+      };
+    },
+  },
+
+  hurt: {
+    length: 0.45, group: "game",
+    describe: "player takes damage: dull thud with a bitter falling tone",
+    build(p, L, I) {
+      const f = r2(p.range(260, 380)), b = r2(p.range(80, 120)), fall = r3(Math.min(L, p.range(0.22, 0.32)));
+      return {
+        layers: [
+          { name: "thud", source: { type: "sine", freq: [[0, r2(b * 1.8)], [0.05, b]] }, env: hit(at(0.18, L), -4), drive: r2(0.3 + 0.4 * I), gain: 0 },
+          { name: "tone", source: { type: "square", freq: [[0, f], [fall, r2(f * 0.55)]], pw: 0.35 },
+            filter: { type: "lp", cutoff: [[0, r2(2500 + 2000 * I)], [fall, 700]], q: 1.4 }, env: [[0, 0], [0.004, 1, -2], [fall, 0]], gain: -5 },
+          { name: "sour", source: { type: "saw", freq: [[0, r2(f * 1.07)], [fall, r2(f * 0.58)]] },
+            filter: { type: "lp", cutoff: 1800, q: 0.8 }, env: [[0, 0], [0.004, 1, -2], [fall, 0]], gain: -10 },
+          { name: "smack", source: { type: "noise", color: "pink", stereo: false }, filter: { type: "bp", cutoff: r2(p.range(1000, 1600)), q: 1 },
+            env: hit(0.05, -5), gain: r2(-8 + 4 * I) },
+        ],
+        master: [`distort ${r2(0.1 + 0.3 * I)} mix=0.4`, "eq lowcut 50", "normalize -2"],
+      };
+    },
+  },
+
+  door_creak: {
+    length: 1.8, group: "game",
+    describe: "wooden door creaking open: stick-slip squeak over a groaning hinge, latch click first",
+    build(p, L, I) {
+      // The creak pitch wanders: a few seeded points across the length.
+      const f0 = p.range(170, 240) * (1 + 0.35 * I);
+      const pts = [0, 0.25, 0.5, 0.75, 1].map((t) => [r3(L * (0.03 + 0.94 * t)), r2(f0 * p.range(0.8, 1.3))]);
+      const wob = [[0, r2(p.range(18, 28))], [r3(L * 0.5), r2(p.range(35, 55))], [L, r2(p.range(20, 30))]];
+      const env = [[0, 0], [r3(Math.min(0.06, L * 0.1)), 0, 2], [r3(L * 0.3), 1], [r3(L * 0.75), 0.8, -2], [L, 0]];
+      const fr = (k) => pts.map(([t, v]) => [t, r2(v * k)]);
+      const q = r2(4 + 3 * I);
+      return {
+        layers: [
+          { name: "latch", source: { type: "metallic", freq: r2(p.range(600, 900)) }, filter: { type: "hp", cutoff: 2500, q: 0.7 },
+            env: hit(at(0.05, L), -6, 0.0005), gain: -10 },
+          { name: "squeak", source: { type: "saw", freq: fr(1) }, filter: [{ type: "bp", cutoff: r2(p.range(1000, 1500)), q }, { type: "hp", cutoff: 300, q: 0.7 }],
+            am: { rate: wob, depth: 0.85 }, env, gain: 0 },
+          { name: "squeak hi", source: { type: "saw", freq: fr(2.02) }, filter: { type: "bp", cutoff: r2(p.range(2400, 3200)), q: r2(q + 2) },
+            am: { rate: wob, depth: 0.9 }, env, gain: r2(-12 + 6 * I) },
+          { name: "groan", source: { type: "triangle", freq: fr(0.5) }, filter: { type: "lp", cutoff: 500, q: 1.5 },
+            am: { rate: wob, depth: 0.6 }, env, gain: -10 },
+          { name: "wood", source: { type: "noise", color: "pink", stereo: false }, filter: { type: "bp", cutoff: 450, q: 1.5 }, env, gain: -16 },
+        ],
+        master: ["reverb room wet=0.15 lowcut=200", "eq lowcut 60", "normalize -3"], tail: 0.4,
+      };
+    },
+  },
+
+  glass_break: {
+    length: 1.4, group: "game",
+    describe: "glass smashing: sharp impact, ringing shards, tinkling pieces landing",
+    build(p, L, I) {
+      const shardRing = Array.from({ length: 5 }, (_, i) => {
+        const off = r3(at(p.range(0, 0.06) + i * p.range(0.01, 0.04), L)), d = r3(at(p.range(0.3, 0.7), L - off));
+        return chime(`shard ${i + 1}`, r2(p.range(2500, 6000)), Math.max(0.05, d),
+          { offset: off, ratio: r2(p.range(2.7, 5.4)), index: r2(p.range(1, 2.5)), gain: r2(p.range(-14, -8)), pan: r2(p.range(-0.6, 0.6)) });
+      });
+      const land = r3(at(p.range(0.25, 0.4), L));
+      return {
+        layers: [
+          { name: "impact", source: { type: "noise", color: "white" }, filter: { type: "hp", cutoff: 1500, q: 0.7 },
+            env: hit(at(0.08, L), -6, 0.0005), gain: 0 },
+          { name: "crack", source: { type: "noise", color: "white", stereo: false }, filter: { type: "bp", cutoff: r2(p.range(3000, 4500)), q: 1.5 },
+            env: hit(0.02, -6, 0.0005), gain: r2(-4 + 4 * I) },
+          { name: "body", source: { type: "sine", freq: [[0, 220], [0.04, 110]] }, env: hit(at(0.1, L), -5), gain: r2(-12 + 6 * I) },
+          { name: "shatter", source: { type: "crackle", density: [[0, r2(5000 + 4000 * I)], [at(0.3, L), 300]], decay: 6 },
+            filter: { type: "hp", cutoff: 3000, q: 0.7 }, env: hit(at(0.45, L), -3, 0.001), gain: -4 },
+          { name: "shimmer", source: { type: "metallic", freq: r2(p.range(900, 1400)) }, filter: { type: "hp", cutoff: 6000, q: 0.7 },
+            env: hit(at(0.6, L), -4, 0.001), gain: -12 },
+          ...shardRing,
+          ...(land > L - 0.05 ? [] : [{ name: "tinkle", offset: land, source: { type: "crackle", density: [[0, 60], [at(L - land, L), 10]], decay: 8 },
+            filter: { type: "hp", cutoff: 4000, q: 0.7 }, env: hit(at(L - land, L), -2, 0.005), gain: -8 }]),
+        ],
+        master: ["reverb room wet=0.18 lowcut=800", "normalize -2"], tail: 0.5,
+      };
+    },
+  },
+
+  water_splash: {
+    length: 1, group: "game",
+    describe: "object hitting water: plunge, bubbly bloops, falling spray",
+    build(p, L, I) {
+      // Bubbles that would start after the end (very short lengths) are left out.
+      const bloops = Array.from({ length: p.int(3, 5) }, (_, i) => {
+        const off = r3(at(0.03 + p.range(0, 0.25) + i * 0.02, L)), f = p.range(350, 900), d = r3(p.range(0.03, 0.06));
+        return { name: `bubble ${i + 1}`, offset: off, source: { type: "sine", freq: [[0, r2(f)], [d, r2(f * p.range(1.8, 2.6))]] },
+          env: [[0, 0], [0.003, 1, -3], [d, 0]], pan: r2(p.range(-0.4, 0.4)), gain: r2(p.range(-12, -6)) };
+      }).filter((b) => b.offset < L - 0.01);
+      return {
+        layers: [
+          { name: "plunge", source: { type: "noise", color: "pink" }, filter: { type: "lp", cutoff: [[0, r2(3000 + 3000 * I)], [at(0.25, L), 500]], q: 1 },
+            env: hit(at(0.3, L), -4, 0.002), gain: 0 },
+          { name: "thump", source: { type: "sine", freq: [[0, 140], [0.06, 70]] }, env: hit(at(0.12, L), -4), gain: r2(-10 + 6 * I) },
+          { name: "bloop", source: { type: "sine", freq: [[0, r2(p.range(180, 260))], [at(0.08, L), r2(p.range(600, 900))]] },
+            env: [[0, 0], [0.005, 1, -3], [at(0.09, L), 0]], gain: -4 },
+          ...bloops,
+          { name: "spray", source: { type: "noise", color: "white" }, filter: { type: "hp", cutoff: 2500, q: 0.7 },
+            env: [[0, 0], [at(0.03, L), 1, -2], [L, 0]], gain: r2(-12 + 4 * I) },
+          ...(L < 0.2 ? [] : [{ name: "drops", offset: 0.12, source: { type: "crackle", density: [[0, r2(300 + 400 * I)], [at(L - 0.12, L), 20]], decay: 4 },
+            filter: { type: "bp", cutoff: 2500, q: 0.8 }, env: hit(r3(L - 0.12), -2, 0.01), gain: -8 }]),
+        ],
+        master: ["reverb room wet=0.1 lowcut=300", "eq lowcut 40", "normalize -2"], tail: 0.3,
+      };
+    },
+  },
+
+  fire: {
+    length: 4, group: "game",
+    describe: "campfire / torch: low roar with crackles and the odd pop (intensity = bigger fire)",
+    build(p, L, I) {
+      const pops = Array.from({ length: Math.min(24, Math.max(1, Math.round(L * (0.8 + 1.5 * I)))) }, (_, i) => {
+        const off = r3(at(p.range(0.05, L - 0.1), L));
+        return { name: `pop ${i + 1}`, offset: off, source: { type: "noise", color: "white", stereo: false },
+          filter: { type: "bp", cutoff: r2(p.range(1200, 3500)), q: 1.2 }, env: hit(r3(p.range(0.01, 0.03)), -6, 0.0005),
+          pan: r2(p.range(-0.5, 0.5)), gain: r2(p.range(-8, -2)) };
+      });
+      const sway = [[0, 0.9], [at(L * 0.3, L), 1], [at(L * 0.6, L), 0.85], [L, 1]];
+      return {
+        layers: [
+          { name: "roar", source: { type: "noise", color: "brown" }, filter: { type: "lp", cutoff: r2(300 + 500 * I), q: 0.8 },
+            am: { rate: r2(p.range(0.4, 0.8)), depth: 0.35 }, env: sway, gain: r2(-6 + 4 * I) },
+          { name: "breath", source: { type: "noise", color: "pink" }, filter: { type: "bp", cutoff: r2(p.range(700, 1100)), q: 0.7 },
+            am: { rate: r2(p.range(1.5, 3)), depth: 0.5 }, env: sway, gain: -14 },
+          { name: "crackle", source: { type: "crackle", density: r2(25 + 60 * I), decay: 1.5 },
+            filter: { type: "hp", cutoff: 1500, q: 0.7 }, env: sway, gain: -2 },
+          { name: "embers", source: { type: "crackle", density: r2(200 + 300 * I), decay: 0.6 },
+            filter: { type: "hp", cutoff: 5000, q: 0.7 }, env: sway, gain: -14 },
+          ...pops,
+        ],
+        master: ["eq lowcut 40", "normalize -3"],
+      };
+    },
+  },
 };
 
 module.exports = { PRESETS };

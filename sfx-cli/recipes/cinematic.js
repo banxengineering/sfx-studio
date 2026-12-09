@@ -373,6 +373,45 @@ const PRESETS = {
     },
   },
 
+  // Modeled on a reference boom Rudy supplied: a bright hit that darkens within about a second,
+  // then a wide, lumpy low rumble (irregular secondary bursts) that holds and rolls away.
+  // No tonal sub sweep: the low end is filtered noise, so it stays wide.
+  explosion_rolling: {
+    length: 3.1,
+    describe: "big rolling explosion: hit darkens fast into a wide, lumpy low rumble",
+    build(p, L, I) {
+      const k = L / 3.1, T = (t) => at(t * k, L);
+      const bursts = Array.from({ length: p.int(6, 9) }, (_, i) => {
+        const off = T(p.range(0.15, 1.6)), d = r3(Math.max(0.05, p.range(0.2, 0.45) * k));
+        return { name: `roll ${i + 1}`, offset: off, length: d, source: { type: "noise", color: p.pick(["brown", "pink"]) },
+          filter: { type: "lp", cutoff: r2(p.range(150, 450) * (1 - 0.4 * (off / L))), q: 0.8, slope: 24 },
+          env: [[0, 0], [r3(d * 0.25), 1, -1], [d, 0, -2]], gain: r2(p.range(-6, 0)) };
+      }).filter((b) => b.offset < L - 0.05);
+      return {
+        layers: [
+          { name: "blast", source: { type: "noise", color: "white" },
+            filter: { type: "lp", cutoff: [[0, 12000], [T(0.12), r2(p.range(4500, 6500))], [T(0.7), 2000], [T(1.3), 600], [T(2), 200]], q: 0.7, slope: 24 },
+            env: [[0, 0], [0.002, 1], [T(1.3), 0.6, -4], [T(2.6), 0]], drive: r2(0.3 + 0.4 * I), gain: 0 },
+          { name: "crack", source: { type: "noise", color: "white" }, filter: { type: "hp", cutoff: 2500, q: 0.7 },
+            env: [[0, 1, -6], [T(0.08), 0]], gain: r2(-15 + 4 * I) },
+          { name: "thump", source: { type: "noise", color: "brown" }, filter: { type: "lp", cutoff: 120, q: 0.9, slope: 24 },
+            env: [[0, 0], [0.003, 1], [r3(Math.max(0.004, 0.15 * k)), 0.8, -2], [T(0.6), 0, -2]], gain: 4 },
+          { name: "body", source: { type: "noise", color: "pink" },
+            filter: { type: "lp", cutoff: [[0, 2500], [T(0.4), 600], [T(1.2), 110]], q: 0.8, slope: 24 },
+            env: [[0, 0], [0.004, 1], [T(1.4), 0.9, -4], [T(2.8), 0]], gain: 0 },
+          { name: "rumble", source: { type: "noise", color: "brown" }, filter: { type: "lp", cutoff: 140, q: 0.9, slope: 24 },
+            env: [[0, 0], [r3(Math.min(0.01, L * 0.1)), 0.7], [T(1.1), 1], [T(1.4), 0.9, -5], [T(2.9), 0]], gain: r2(p.range(-1, 1)) },
+          ...bursts,
+          { name: "debris", source: { type: "crackle", density: [[0, r2(2500 + 2500 * I)], [T(1.6), 100]], decay: 3 },
+            filter: { type: "bp", cutoff: r2(p.range(1500, 2500)), q: 0.5 }, env: [[0, 0], [T(0.04), 1], [T(1.2), 0.5, -4], [T(2), 0]], gain: -10 },
+        ],
+        master: [`distort ${r2(0.15 + 0.2 * I)} mix=0.35`, "normalize -1", "compress -24 5 attack=1 release=250",
+          "reverb hall wet=0.08 lowcut=200 highcut=1500", "eq lowcut 22", "normalize -1"],
+        tail: 0.15,
+      };
+    },
+  },
+
   // Taiko-style drum: a deep membrane that bends down in pitch, the skin's
   // overtone, a hand slap and a stick tick, in a big hall. Some seeds flam.
   taiko_hit: {
@@ -665,9 +704,9 @@ function applyLayerEdits(recipe, edits) {
 
 // Layers the user adds in the UI: a source plus simple controls, turned into a plain recipe layer
 // (so the saved recipe re-renders exactly). spec: { name, type, color (noise), freq (Hz), glide
-// (semitones over the layer), filter "off"|"lp"|"hp"|"bp", cutoff, q, attack, decay, start (s), drive }.
+// (semitones over the layer; for crackle, freq = grains/s), filter "off"|"lp"|"hp"|"bp", cutoff, q, attack, decay, start (s), drive }.
 // The global pitch moves them like the preset's own layers; the sound grows to fit them.
-const ADD_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise"];
+const ADD_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise", "crackle"];
 const ADD_RANGES = { freq: [20, 8000], glide: [-48, 48], cutoff: [20, 20000], q: [0.5, 10], attack: [0, 5],
   decay: [0.01, 30], start: [0, 30], drive: [0, 1] };
 function addLayers(recipe, specs, pitch = 0) {
@@ -695,6 +734,8 @@ function addLayers(recipe, specs, pitch = 0) {
       case "shepard": source = { type, low: r2(Math.min(2000, f)), octaves: 6, speed: r2((g || 24) / 12 / Math.max(0.1, len)), wave: "saw" }; break;
       case "supersaw": source = { type, freq, voices: 7, detune: 25, spread: 0.7 }; break;
       case "fm": source = { type, freq, ratio: 2, index: [[0, 3], [len, 0.5]] }; break;
+      // Crackle: "freq" is the grain density (grains/s), glide moves it like a pitch.
+      case "crackle": source = { type, density: freq, decay: 2 }; break;
       default: source = { type, freq };
     }
     const layer = { name, ...(start ? { offset: start } : {}), length: len, source };

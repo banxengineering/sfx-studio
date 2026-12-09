@@ -1,6 +1,33 @@
 # Status
 
-## START HERE (2026-12-09, sixth session: game + more cinematic presets)
+## START HERE (2026-12-09, seventh session: boom replica + more game presets)
+
+"continue polishing", then mid-session Rudy sent a reference boom (`C:\Users\rudy\Downloads\boom explosion example.wav`,
+3.1 s, 48 kHz stereo) and asked "can you replicate this?". Committed locally, **nothing pushed**. He has not heard any of it.
+
+- **New cinematic preset `explosion_rolling`**, matched to that reference by measurement (Claude can't hear):
+  hit that darkens within ~1.2 s (lowpass 12 kHz -> 200 Hz), flat loudness to ~1.5 s, then a steady fade to silence
+  at ~3 s; wide (L/R uncorrelated, all filtered noise, no sine sub); 6-9 random "roll" bursts make the lumpy rumble;
+  master: distort, normalize, compress (fast attack so the hit doesn't poke out), short dark reverb.
+  Result vs reference: RMS -16.5 vs -15.2 dB, same envelope shape, stereo corr ~0 vs 0.06, bands within ~5-8 dB over
+  0-1.5 s. Old `explosion` left as it was. Takes: `test-platformer/audio/cinematic/explosion_rolling_1..3.wav`.
+  Comparison scripts (scratchpad, may be gone): analyze.py / cmp.py (band energy over time, envelope, width).
+- **6 new Game presets**: coin_collect (metal clink + two-note FM ding), hurt (thud + bitter falling square/saw),
+  door_creak (stick-slip saw squeak through resonant bandpass, AM 20-55 Hz, latch click), glass_break (impact, crack,
+  ringing FM shards, crackle shatter, late tinkle), water_splash (plunge, rising-sine bubbles, spray, drops),
+  fire (brown roar, crackle, embers, random pops; not a seamless loop). Takes in `test-platformer/audio/game/` (2 each).
+- **"+ Add layer" has Crackle** (freq knob = density in grains/s, glide moves it). Fixed: turning an added layer's
+  filter on now shows its Tone knob right away.
+- Checked: all 7 new presets x 11 cases + lengths 0.02..60: no errors, NaN, clipping, DC or notes. Old presets
+  byte-identical (sub_boom, footstep_wood, ui_click, explosion, riser_noise). npm test passes. Playwright: new presets
+  load, Crackle layer + filter/Tone work, no page errors.
+
+### Next steps
+1. Rudy A/B's `explosion_rolling` against his reference and listens to the new game sounds; tune from verdicts.
+2. Ideas not built: seamless loop option (fire, drones), "match a reference WAV" as a CLI command (analyze.py ported
+   to Node: `sfx analyze`), sample layer.
+
+## Earlier (2026-12-09, sixth session: game + more cinematic presets)
 
 Rudy asked: "we need more cinematic options... and think about games: menu clicks, game errors,
 footsteps, chopping, cutting". Built, committed locally, **nothing pushed**. He has not heard any of it yet.

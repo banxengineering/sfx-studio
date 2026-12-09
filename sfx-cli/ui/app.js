@@ -575,7 +575,8 @@ function buildLayers() {
   if (panel.hidden) return;
   const layers = recipe.layers.map((l, i) => ({ name: l.name || `layer ${i + 1}`, src: l.source, filter: !!l.filter,
     osc: !!l.source && (l.source.freq !== undefined || l.source.type === "shepard") }));
-  const key = state.preset + "|" + layers.map((l) => l.name).join(",");
+  // Rebuild rows when names change or a layer gains/loses a filter (so its Tone knob appears).
+  const key = state.preset + "|" + layers.map((l) => l.name + (l.filter ? "~" : "")).join(",");
   if (key !== layersKey) {
     layersKey = key;
     const list = $("layers");
@@ -603,6 +604,7 @@ const ADD_SOURCES = [
   { label: "White noise", hint: "hiss, air, sweeps", spec: { type: "noise", color: "white", filter: "bp", cutoff: 2000 } },
   { label: "Pink noise", hint: "softer noise, whooshes", spec: { type: "noise", color: "pink", filter: "lp", cutoff: 4000 } },
   { label: "Brown noise", hint: "rumble", spec: { type: "noise", color: "brown", filter: "lp", cutoff: 400 } },
+  { label: "Crackle", hint: "grit, fire, gravel, debris (freq = grains/s)", spec: { type: "crackle", freq: 800, filter: "bp", cutoff: 3000 } },
 ];
 
 function addLayer(src) {
@@ -627,7 +629,8 @@ function addedControls(a) {
   const knob = (k, opts) => knobs.append(makeKnob({ ...opts, value: a[k], small: true,
     onInput: (v) => { a[k] = v; scheduleRender({ delay: 220, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
   if (a.type !== "noise") {
-    knob("freq", { label: a.type === "shepard" ? "low" : "freq", min: 20, max: 8000, def: a.freq, log: true, unit: "Hz" });
+    const dens = a.type === "crackle";
+    knob("freq", { label: dens ? "density" : a.type === "shepard" ? "low" : "freq", min: 20, max: 8000, def: a.freq, log: true, unit: dens ? "/s" : "Hz" });
     knob("glide", { label: "glide", min: -48, max: 48, def: 0, step: 1, unit: "st", signed: true });
   }
   knob("cutoff", { label: "cutoff", min: 20, max: 20000, def: 1000, log: true, unit: "Hz" });
