@@ -90,8 +90,9 @@ let renderSeq = 0, renderTimer = 0, playAfter = false, nextTransient = false;
 const snapshot = () => JSON.parse(JSON.stringify(state));
 // The Reverse button puts "reverse" before every effect card, so reverb and delay ring out after the
 // reversed sound (a tail at the end, not a swell at the front). The fade knobs come last.
-const fxChain = () => [...(state.reverse ? ["reverse"] : []), ...state.fx.filter((f) => f.on).map(fxText),
-  ...(state.fadeIn > 0 ? [`fade in ${fmtNum(state.fadeIn, 0)}`] : []), ...(state.fadeOut > 0 ? [`fade out ${fmtNum(state.fadeOut, 0)}`] : [])].join(", ");
+const fxChainOf = (s) => [...(s.reverse ? ["reverse"] : []), ...s.fx.filter((f) => f.on).map(fxText),
+  ...(s.fadeIn > 0 ? [`fade in ${fmtNum(s.fadeIn, 0)}`] : []), ...(s.fadeOut > 0 ? [`fade out ${fmtNum(s.fadeOut, 0)}`] : [])].join(", ");
+const fxChain = () => fxChainOf(state);
 
 function fmtNum(v, step) {
   if (step >= 1) return String(Math.round(v));
@@ -164,7 +165,6 @@ async function doRender(extra = {}) {
     drawWave(); drawSpectrum();
     $("bands").innerHTML = "";
     $("stats").innerHTML = "";
-    $("download").removeAttribute("href");
     $("notes").innerHTML = "";
     $("notes").append(el("div", null, e.message));
   } finally {
@@ -403,11 +403,6 @@ function showSound() {
   window.history.replaceState(null, "", `#${state.preset}/${state.seed}${chain ? "/" + encodeURIComponent(chain) : ""}`);
   $("export-name").value = `${state.preset}_${state.seed}`;
   $("export-msg").textContent = "";
-  const blob = new Blob([Uint8Array.from(atob(current.wavB64), (c) => c.charCodeAt(0))], { type: "audio/wav" });
-  const a = $("download");
-  if (a.href) URL.revokeObjectURL(a.href);
-  a.href = URL.createObjectURL(blob);
-  a.download = `${state.preset}_${state.seed}.wav`;
   drawWave(); drawSpectrum(); drawHistory(); buildLayers();
 }
 
@@ -873,15 +868,128 @@ function syncAll() {
 function newSeed() { state.seed = Math.floor(Math.random() * 999999) + 1; state.params = null; stop(); scheduleRender({ delay: 0, play: true }); $("seed").value = state.seed; }
 function stepSeed(d) { state.seed = Math.max(1, state.seed + d); state.params = null; stop(); scheduleRender({ delay: 0, play: true }); $("seed").value = state.seed; }
 
-// ---------- export ----------
+// ---------- export: WAV, recipe or both; download or save to a folder ----------
+// The recipe carries a "studio" block (preset, seed, knobs, layer edits, added layers, effects), so
+// "Open recipe" brings the sound back exactly as it was, still editable. The rest of the recipe is what
+// "sfx render" rebuilds the WAV from.
+const WHAT_KEY = "sfx.exportWhat";
+const WHAT = { WAV: "wav", Recipe: "recipe", Both: "both" };
+let exportWhat = "both";
+try { exportWhat = Object.values(WHAT).includes(localStorage.getItem(WHAT_KEY)) ? localStorage.getItem(WHAT_KEY) : "both"; } catch {}
+
+// Settings to store: everything but the retro params, which the recipe already holds in full.
+const studioOf = (snap) => ({ version: 1, ...snap });
+const exportBase = () => (($("export-name").value || "").trim().replace(/\.(wav|json)$/i, "").replace(/[^\w\-. ]+/g, "_") || "sound");
+
+function recipeJson() {
+  const i = current.info, studio = studioOf(current.snapshot);
+  const stats = { duration: i.duration, peak_db: i.peak_db, rms_db: i.rms_db, width: i.width };
+  if (current.snapshot.engine === "cinematic") {
+    const { info: _i, studio: _s, ...recipe } = i.recipe;
+    return { name: exportBase() + ".recipe.json", data: { ...recipe, info: { preset: current.snapshot.preset, ...stats }, studio } };
+  }
+  const fx = fxChainOf(current.snapshot);
+  return { name: exportBase() + ".sfxr.json",
+    data: { preset: current.snapshot.preset, seed: current.snapshot.seed, ...stats, url: i.url, ...(fx ? { fx } : {}), params: i.params, studio } };
+}
+
+function saveBlob(blob, name) {
+  const a = el("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+async function downloadNow() {
+  const msg = $("export-msg");
+  if (!current) { msg.className = "export-msg err"; msg.textContent = "Nothing to download yet."; return; }
+  msg.className = "export-msg";
+  const names = [];
+  if (exportWhat !== "recipe") {
+    saveBlob(new Blob([Uint8Array.from(atob(current.wavB64), (c) => c.charCodeAt(0))], { type: "audio/wav" }), exportBase() + ".wav");
+    names.push(exportBase() + ".wav");
+  }
+  if (exportWhat !== "wav") {
+    if (names.length) await new Promise((r) => setTimeout(r, 250)); // browsers drop a second download fired at once
+    const r = recipeJson();
+    saveBlob(new Blob([JSON.stringify(r.data, null, 2) + "\n"], { type: "application/json" }), r.name);
+    names.push(r.name);
+  }
+  const usesSamples = current.snapshot.added && current.snapshot.added.some((a) => a.type === "sample");
+  msg.textContent = `Downloaded ${names.join(" + ")}` + (usesSamples && exportWhat !== "wav" ? ". Its sample layers point at the export folder's samples/." : "");
+}
+
 async function exportNow() {
   const msg = $("export-msg");
   msg.className = "export-msg"; msg.textContent = "Saving…";
   try {
-    const r = await api("/api/export", { ...requestBody(), folder: $("export-dir").value, name: $("export-name").value });
-    msg.textContent = `Saved ${r.file}`;
+    const r = await api("/api/export", { ...requestBody(), what: exportWhat, studio: studioOf(snapshot()),
+      folder: $("export-dir").value, name: $("export-name").value });
+    msg.textContent = `Saved ${exportWhat === "both" ? r.file + " + recipe" : r.file}`;
   } catch (e) { msg.className = "export-msg err"; msg.textContent = e.message; }
 }
+
+// ---------- open a saved recipe ----------
+const DEFAULTS = { reverse: false, fadeIn: 0, fadeOut: 0, fx: [], layers: {}, added: [], params: null, pitch: 0, intensity: 0.6 };
+
+// Reverse, fades and effects from a chain string ("reverse, reverb hall wet=0.3, fade out 1").
+function chainToState(text, into) {
+  const items = String(text || "").split(",").map((x) => x.trim()).filter(Boolean);
+  for (let m; items.length && (m = items[items.length - 1].match(/^fade (in|out) ([\d.]+)$/));) { into[m[1] === "in" ? "fadeIn" : "fadeOut"] = +m[2]; items.pop(); }
+  if (items[0] === "reverse") { into.reverse = true; items.shift(); }
+  else if (items[items.length - 1] === "reverse") { into.reverse = true; items.pop(); } // older links
+  into.fx = parseChain(items.join(", "));
+  return into;
+}
+
+// A studio block restores everything. Files without one (made by "sfx gen" or an older studio)
+// open as their preset and seed, plus whatever settings the file names.
+function studioFromFile(json) {
+  if (!json || typeof json !== "object") throw new Error("Not a recipe file.");
+  if (json.studio && json.studio.engine && json.studio.preset) {
+    const { version: _v, ...s } = json.studio;
+    return { state: s, full: true };
+  }
+  if (json.engine === "layer") {
+    const info = json.info || {};
+    if (!info.preset) throw new Error("This recipe has no preset in it (written by hand?). Render it with: sfx render <file>");
+    const s = { engine: "cinematic", preset: info.preset, seed: json.seed || 1, length: json.length };
+    if (info.intensity !== undefined) s.intensity = info.intensity;
+    if (info.pitch) s.pitch = info.pitch;
+    if (info.fx) chainToState(info.fx, s);
+    return { state: s, full: false };
+  }
+  if (json.params) {
+    const preset = META.retro.includes(json.preset) ? json.preset : META.retro[0];
+    return { state: chainToState(json.fx, { engine: "retro", preset, seed: json.seed || 1, params: json.params }), full: true };
+  }
+  throw new Error("Not a recipe file: expected a .recipe.json or .sfxr.json from sfx.");
+}
+
+async function openRecipe(file) {
+  try {
+    if (file.size > 4 << 20) throw new Error("That file is too big to be a recipe.");
+    let json;
+    try { json = JSON.parse(await file.text()); } catch { throw new Error(`${file.name} is not valid JSON.`); }
+    const { state: s, full } = studioFromFile(json);
+    const known = s.engine === "cinematic" ? META.cinematic.find((c) => c.name === s.preset) : META.retro.includes(s.preset);
+    if (!known) throw new Error(`This recipe uses the preset "${s.preset}", which this version doesn't have.`);
+    if (s.engine === "cinematic" && !(s.length > 0)) s.length = known.length;
+    stop();
+    Object.assign(state, JSON.parse(JSON.stringify(DEFAULTS)), s);
+    syncAll();
+    revealPreset();
+    playAfter = true;
+    await doRender();
+    $("export-name").value = file.name.replace(/(\.recipe|\.sfxr)?\.json$/i, "");
+    const m = $("export-msg");
+    m.className = "export-msg";
+    m.textContent = full ? `Opened ${file.name}` : `Opened ${file.name}: made outside the studio, so it opens as its preset, seed and settings.`;
+  } catch (e) { const m = $("export-msg"); m.className = "export-msg err"; m.textContent = e.message; }
+}
+
+const isJsonFile = (f) => f && (/\.json$/i.test(f.name) || f.type === "application/json");
 
 // ---------- preset sidebar: groups and categories that fold, plus search ----------
 // Open/closed state is kept in localStorage ("cinematic", "game/Combat", ...). Categories start closed;
@@ -1019,6 +1127,24 @@ async function init() {
   $("seed").onchange = () => { const n = parseInt($("seed").value, 10); if (n > 0) { state.seed = n; state.params = null; scheduleRender({ delay: 0, play: true }); } else $("seed").value = state.seed; };
   $("mutate").onclick = () => { stop(); playAfter = true; doRender({ mutate: true, mutateSeed: Math.floor(Math.random() * 1e9) }); };
   $("export").onclick = exportNow;
+  $("download").onclick = downloadNow;
+  $("export-what").append(makeSeg(Object.keys(WHAT), Object.keys(WHAT).find((k) => WHAT[k] === exportWhat), (k) => {
+    exportWhat = WHAT[k];
+    try { localStorage.setItem(WHAT_KEY, exportWhat); } catch {}
+  }, true));
+  $("open-recipe").onclick = () => $("recipe-file").click();
+  $("recipe-file").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) openRecipe(f); };
+  // A recipe dropped anywhere opens it (audio files dropped on the Layers panel still become sample layers).
+  const hasFiles = (e) => [...e.dataTransfer.types].includes("Files");
+  let dragDepth = 0;
+  document.addEventListener("dragenter", (e) => { if (hasFiles(e)) { dragDepth++; const it = e.dataTransfer.items[0]; if (it && /json/.test(it.type)) document.body.classList.add("drop-recipe"); } });
+  document.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("drop-recipe"); } });
+  document.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+  document.addEventListener("drop", (e) => {
+    e.preventDefault(); dragDepth = 0; document.body.classList.remove("drop-recipe");
+    const f = e.dataTransfer.files[0];
+    if (isJsonFile(f)) openRecipe(f);
+  });
   $("clear-history").onclick = clearHistory;
   $("layers-reset").onclick = resetLayers;
   const lmenu = $("layer-menu");
@@ -1040,7 +1166,13 @@ async function init() {
   const lp = $("layers-panel");
   lp.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); lp.classList.add("drop"); } });
   lp.addEventListener("dragleave", (e) => { if (!lp.contains(e.relatedTarget)) lp.classList.remove("drop"); });
-  lp.addEventListener("drop", (e) => { e.preventDefault(); lp.classList.remove("drop"); const f = e.dataTransfer.files[0]; if (f) uploadSample(f); });
+  lp.addEventListener("drop", (e) => {
+    e.preventDefault(); lp.classList.remove("drop");
+    const f = e.dataTransfer.files[0];
+    if (isJsonFile(f)) return; // the document handler opens it as a recipe
+    e.stopPropagation(); dragDepth = 0; document.body.classList.remove("drop-recipe");
+    if (f) uploadSample(f);
+  });
   $("add-layer").onclick = (e) => { e.stopPropagation(); lmenu.hidden = !lmenu.hidden; };
   document.addEventListener("click", (e) => { if (!lmenu.contains(e.target)) lmenu.hidden = true; });
   // Header menus (Help, About): one open at a time; a click outside or Esc closes them.
@@ -1062,7 +1194,7 @@ async function init() {
     else if (e.key === "n" || e.key === "N") newSeed();
     else if (e.key === "ArrowLeft") stepSeed(-1);
     else if (e.key === "ArrowRight") stepSeed(1);
-    else if (e.key === "e" || e.key === "E") exportNow();
+    else if (e.key === "e" || e.key === "E") downloadNow();
     else if (e.key === "r" || e.key === "R") $("reverse").click();
     else if (e.key === "?") { e.preventDefault(); toggleHelp(); }
     else if (e.key === "/") { e.preventDefault(); $("preset-filter").focus(); $("preset-filter").select(); }
@@ -1071,13 +1203,7 @@ async function init() {
 
   // Start from the URL hash (#preset/seed) when there is one.
   const [hp, hs, hfx] = location.hash.slice(1).split("/").map(decodeURIComponent);
-  if (hfx) {
-    const items = hfx.split(",").map((x) => x.trim());
-    for (let m; items.length && (m = items[items.length - 1].match(/^fade (in|out) ([\d.]+)$/));) { state[m[1] === "in" ? "fadeIn" : "fadeOut"] = +m[2]; items.pop(); }
-    if (items[0] === "reverse") { state.reverse = true; items.shift(); }
-    else if (items[items.length - 1] === "reverse") { state.reverse = true; items.pop(); } // older links
-    state.fx = parseChain(items.join(", "));
-  }
+  if (hfx) chainToState(hfx, state);
   const cin = META.cinematic.find((c) => c.name === hp);
   if (cin || META.retro.includes(hp)) { state.engine = cin ? "cinematic" : "retro"; state.preset = hp; }
   else state.preset = META.cinematic[0].name;

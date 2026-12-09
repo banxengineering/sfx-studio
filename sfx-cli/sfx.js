@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// sfx: headless sound-effect generator built on jsfxr (../jsfxr/sfxr.js).
+// sfx: headless sound-effect generator built on jsfxr (npm package "jsfxr").
 // Writes 16-bit mono WAVs plus a .sfxr.json sidecar with the exact parameters,
 // so any sound can be re-rendered, tweaked, or opened in the jsfxr web UI.
 
@@ -21,11 +21,12 @@ function writeSound(p, seed, outPath, meta, opts) {
   try { r = retro.renderSound(p, seed, { fx: opts.fx, normalize: opts.normalize }); } catch (e) { die(e.message); }
   const abs = path.resolve(outPath);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, r.buf);
+  if (!opts.noWav) fs.writeFileSync(abs, r.buf);
   const sidecar = abs.replace(/\.wav$/i, "") + ".sfxr.json";
-  const info = { file: abs, ...meta, seed, ...r.stats, clipped: r.clipped,
+  const info = { file: opts.noWav ? sidecar : abs, ...meta, seed, ...r.stats, clipped: r.clipped,
     ...(r.notes.length ? { notes: r.notes } : {}), url: r.url, ...(opts.fx ? { fx: opts.fx } : {}), params: r.params };
-  if (!opts.noSidecar) fs.writeFileSync(sidecar, JSON.stringify(info, null, 2) + "\n");
+  // opts.studio: the sfx studio page's settings, so "Open recipe" there brings the sound back editable.
+  if (!opts.noSidecar) fs.writeFileSync(sidecar, JSON.stringify({ ...info, ...(opts.studio ? { studio: opts.studio } : {}) }, null, 2) + "\n");
   if (opts.play) playWav(abs);
   return info;
 }
@@ -46,14 +47,15 @@ function writeCinematic(recipe, outPath, meta, opts) {
   } catch (e) { die(e.message); }
   const { buf, clipped } = wav.encode([out.L, out.R], out.rate, out.bits);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, buf);
+  if (!opts.noWav) fs.writeFileSync(abs, buf);
   const st = mixdsp.stats(out.L, out.R, out.rate);
   const info = { file: abs, ...meta, seed: recipe.seed || 0, ...st, clipped, ...(out.notes.length ? { notes: out.notes } : {}) };
   if (!opts.noSidecar) {
-    const { info: _old, ...clean } = recipe;
+    const { info: _old, studio: _oldStudio, ...clean } = recipe;
     const sidecar = abs.replace(/\.wav$/i, "") + ".recipe.json";
-    fs.writeFileSync(sidecar, JSON.stringify({ ...clean, info: { ...meta, ...st } }, null, 2) + "\n");
+    fs.writeFileSync(sidecar, JSON.stringify({ ...clean, info: { ...meta, ...st }, ...(opts.studio ? { studio: opts.studio } : {}) }, null, 2) + "\n");
     info.recipe = sidecar;
+    if (opts.noWav) info.file = sidecar;
   }
   if (opts.play) playWav(abs);
   return info;
@@ -138,6 +140,8 @@ Usage:
 
 Retro presets: ${PRESETS.join(", ")}
          (aliases: ${Object.keys(ALIASES).join(", ")})
+         explosion, jump and powerUp also exist as cinematic/game presets; add "retro:"
+         for the 8-bit one, e.g. sfx gen retro:jump
 Cinematic and game presets (48 kHz stereo layer engine): ${cinematic.names.join(", ")}
 
 Options:
@@ -225,16 +229,21 @@ function main() {
 
   const results = [];
   if (cmd === "gen") {
-    const name = a._[1];
+    let name = a._[1];
     if (!name) die("gen needs a preset. Run: sfx presets");
-    if (cinematic.PRESETS[name.toLowerCase()]) {
+    // "retro:jump" picks the retro preset when a cinematic/game preset has the same name.
+    const forceRetro = /^retro:/i.test(name);
+    if (forceRetro) name = name.slice(6);
+    if (!forceRetro && cinematic.PRESETS[name.toLowerCase()]) {
       const cname = name.toLowerCase();
       outPaths(a.out, count, `${cname}.wav`).forEach((out, i) => {
         const seed = seedFor(i);
         let recipe;
         try { recipe = cinematic.build(cname, seed, { length: a.length, intensity: a.intensity, pitch: a.pitch }); } catch (e) { die(e.message); }
         if (a.fx) addMasterFx(recipe, a.fx);
-        results.push(writeCinematic(recipe, out, { preset: cname }, opts));
+        const meta = { preset: cname, ...(a.intensity !== undefined ? { intensity: +a.intensity } : {}),
+          ...(a.pitch ? { pitch: +a.pitch } : {}), ...(a.fx ? { fx: a.fx } : {}) };
+        results.push(writeCinematic(recipe, out, meta, opts));
       });
       report(results, a.json);
       return;

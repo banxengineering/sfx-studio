@@ -25,7 +25,7 @@
         <dt><kbd>N</kbd></dt><dd>new seed</dd>
         <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>previous / next seed</dd>
         <dt><kbd>R</kbd></dt><dd>reverse</dd>
-        <dt><kbd>E</kbd></dt><dd>export</dd>
+        <dt><kbd>E</kbd></dt><dd>download</dd>
         <dt><kbd>/</kbd></dt><dd>search sounds</dd>
         <dt><kbd>?</kbd></dt><dd>this help</dd>
       </dl>
@@ -33,6 +33,7 @@
       <ul>
         <li>Click the waveform to play from that point.</li>
         <li>Drop a WAV or MP3 on the Layers panel to add it as a layer.</li>
+        <li>Download a recipe to keep your changes; Open recipe (or drop the .json on the page) brings them back.</li>
         <li>Double-click a knob to reset it.</li>
         <li>The address bar keeps preset, seed and effects: bookmark a sound.</li>
       </ul>
@@ -144,13 +145,18 @@
     </div>
 
     <div class="panel export">
-      <h2>Export</h2>
-      <label class="field"><span>Folder</span><input id="export-dir" type="text" spellcheck="false"></label>
+      <div class="export-head">
+        <h2>Export</h2>
+        <button class="btn small" id="open-recipe" title="Open a saved .recipe.json or .sfxr.json (or drop it on the page)">Open recipe…</button>
+        <input type="file" id="recipe-file" accept=".json,application/json" hidden>
+      </div>
+      <div class="export-what" id="export-what" title="WAV: the sound. Recipe: the settings, to open again here or rebuild with sfx render."></div>
       <label class="field"><span>Name</span><input id="export-name" type="text" spellcheck="false"></label>
       <div class="export-row">
-        <button class="btn accent" id="export">Export WAV + recipe</button>
-        <a class="btn ghost" id="download" download>Download</a>
+        <button class="btn accent" id="download" title="Download (E)">Download</button>
+        <button class="btn ghost" id="export" title="Write the files into the folder below instead">Save to folder</button>
       </div>
+      <label class="field"><span>Folder</span><input id="export-dir" type="text" spellcheck="false"></label>
       <p class="export-msg" id="export-msg"></p>
     </div>
   </aside>

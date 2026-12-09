@@ -94,14 +94,20 @@ function safeName(s) {
 function exportSound(req) {
   const dir = path.resolve(String(req.folder || defaultExportDir));
   const base = safeName(req.name);
-  let out = path.join(dir, base + ".wav");
-  for (let i = 2; fs.existsSync(out); i++) out = path.join(dir, `${base}_${i}.wav`);
+  // what: "wav", "recipe" or "both" (default). A name is taken when either file exists.
+  const what = ["wav", "recipe", "both"].includes(req.what) ? req.what : "both";
+  const taken = (b) => [".wav", ".sfxr.json", ".recipe.json"].some((x) => fs.existsSync(path.join(dir, b + x)));
+  let name = base;
+  for (let i = 2; taken(name); i++) name = `${base}_${i}`;
+  const out = path.join(dir, name + ".wav");
+  const studio = req.studio && typeof req.studio === "object" ? req.studio : undefined;
+  const opts = { noWav: what === "recipe", noSidecar: what === "wav", studio };
   if (req.engine === "retro") {
     const p = retroParams(req);
-    return cli.writeSound(p, seedOf(req.seed), out, { preset: req.preset }, { fx: req.fx || undefined });
+    return cli.writeSound(p, seedOf(req.seed), out, { preset: req.preset }, { fx: req.fx || undefined, ...opts });
   }
   if (req.engine === "cinematic") {
-    return cli.writeCinematic(cinematicRecipe(req), out, { preset: req.preset }, { sampleDir: defaultExportDir });
+    return cli.writeCinematic(cinematicRecipe(req), out, { preset: req.preset }, { sampleDir: defaultExportDir, ...opts });
   }
   throw new Error(`unknown engine "${req.engine}"`);
 }
