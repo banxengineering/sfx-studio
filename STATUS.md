@@ -1,6 +1,43 @@
 # Status
 
-## START HERE (2026-12-09, ninth session: compact Add layer menu + sample layer)
+## START HERE (handoff 2026-12-09, ninth session: menu, sample layer, reverse tail, header)
+
+Committed locally, **nothing pushed**. Tree clean. Rudy has not heard or seen any of it yet.
+
+**Done this session**
+- 1f7c318 Smaller "+ Add layer" menu: Tones / Noise / Sample headings, two-column grid, hints as tooltips (no scrolling).
+- cf59db4 Sample layer: add your own WAV/MP3/OGG/FLAC from the menu or by dropping it on the Layers panel; saved to
+  `<export folder>/samples/`; start/trim/length/attack/fade/filter/drive/reverse, pitch knob = speed; export and
+  `sfx render -o` copy samples next to the recipe. New `samples.js`, `test/sample.test.js` (in `npm test`).
+- d432ca8 Reverse keeps the reverb tail at the END. Rudy: "if you have reverse, you still have to have the reverb
+  tail... Don't put it on the front end and still need to be on the back end." The Reverse button now puts `reverse`
+  first; the cinematic master moves it to the front (so preset reverbs tail too); retro / `sfx fx` pad after it.
+  Saved as a feedback memory.
+- d7d1e8c Header: "sfx studio" links home (reloads fresh, first preset); shortcut strip replaced by a **Help** menu
+  next to About (keys + tips); one menu open at a time, Esc / click outside closes, `?` opens Help.
+
+**Open questions**: none waiting on Rudy.
+
+**Next steps, in order**
+1. Rudy restarts his UI server (port 5177; it runs old code) and tests: sample layer, Reverse + reverb, header/Help,
+   and the 118 presets. Tune from his verdicts (all tuning so far is by numbers).
+2. Animals, crowd, record scratch presets (plan in the eighth session's step 0b below). New sidebar categories
+   "Animals", "Crowd", "Record & tape". Scratch on a sample layer needs a speed curve (UI has only the pitch knob).
+3. Older: A/B explosion_rolling vs his reference; seamless loop option (rain, wind, fire, hums); `sfx analyze`.
+
+**Offered, not built / known gaps**
+- Waveform thumbnail on sample layers; keeping added layers when switching presets (they are dropped, samples too).
+- With Reverse on, metal_hit (and other presets with a master reverb) now swell then decay instead of building to
+  the very end; that follows from the tail-at-the-end rule.
+
+**How to test**
+- `cd sfx-cli && npm test` (effects + sample tests).
+- Own test server, never Rudy's: `node sfx.js ui --port 5190 --no-open --out <scratch>/exp`; stop it by port after.
+- Playwright lives in the session scratchpad (`npm i playwright@1.65` in a scratch folder; browsers already in
+  `%LOCALAPPDATA%\ms-playwright`). Preset regression: render every preset x seeds 1,7 and hash L/R, compare with a
+  `git worktree` of the previous commit (last hash ba0d5725...).
+
+**Details of this session's work**
 
 Rudy: "continue and compact the add layer drop down". Committed locally, **nothing pushed**. He has not tried it.
 
@@ -33,12 +70,6 @@ Rudy: "continue and compact the add layer drop down". Committed locally, **nothi
   links still load. Sample-layer reverse is in the source, so effects already come after it. Measured: tails at
   the end on all three paths; presets byte-identical; npm test passes.
 - **Rudy must restart his UI server** (port 5177) to get the sample upload and the menu.
-
-### Next steps
-0. Rudy tests the sample layer and the 118 presets (restart the UI first).
-0b. **Animals, crowd, record scratch** (plan below in the eighth session's step 0b). On a sample layer a
-   scratch = a fast speed curve; the UI has no speed curve yet (only the constant pitch knob).
-1. Ideas: a waveform thumbnail on sample layers; keep added layers when switching presets (optional).
 
 ## Earlier (2026-12-09, eighth session: full preset library + folding sidebar)
 
