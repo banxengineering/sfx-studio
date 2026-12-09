@@ -1,6 +1,39 @@
 # Status
 
-## START HERE (2026-12-09, eighth session: full preset library + folding sidebar)
+## START HERE (2026-12-09, ninth session: compact Add layer menu + sample layer)
+
+Rudy: "continue and compact the add layer drop down". Committed locally, **nothing pushed**. He has not tried it.
+
+- **Compact "+ Add layer" menu**: Tones / Noise / Sample headings, two-column grid, hints moved to tooltips.
+  213 px tall, no scrolling (was a 360 px scroll box of 12 two-line rows). Noise entries keep the layer names
+  "+white noise" etc.
+- **Sample layer (next step 0 from the eighth session, built)**: menu entry "WAV / MP3 file…" and drag and drop
+  on the Layers panel. The browser decodes (decodeAudioData), resamples to 48 kHz (OfflineAudioContext) and POSTs
+  float32 PCM to `/api/sample`. The server saves a 24-bit WAV to `<export folder>/samples/<name>-<hash8>.wav`
+  (normalized if the decode overshoots 0 dBFS; max 120 s; 64 MB body cap).
+  - Engine: source `{ type: "sample", file, trim, speed (curve), reverse }`, linear-interpolated playback.
+    The audio is passed in (`renderRecipe(recipe, { samples })`); `engines/layer.js` never reads files.
+  - New `sfx-cli/samples.js`: `load(recipe, dir)` (cached by mtime) and `copy(recipe, from, to)` (never
+    overwrites a different file; renames to _2 and points the recipe at it). `writeCinematic` copies samples
+    next to the output, then renders from there, so every exported sidecar renders on its own.
+  - addLayers: `type: "sample"` accepts only `samples/<name>.wav` (no "..", no absolute paths). Env = short
+    attack, flat, linear fade at the end (keeps the sample's own shape). The row's pitch knob = speed.
+  - UI controls: start, trim, length, attack, fade, cutoff, reso, drive, filter, reverse.
+  - Switching presets drops added layers, sample layers included (same as before).
+- **Checked**: new `test/sample.test.js` (15 checks: playback, speed, trim, reverse, silence after end, path
+  rejection, pitch -> speed, load, copy) is in `npm test`; all pass. All 118 presets x 2 seeds are byte-identical to
+  before. Playwright: WAV via the menu, MP3 dropped on the panel, reverse, export (samples/ folder written),
+  no page errors. `sfx render` of the exported sidecar into another folder copies the samples, and the audio is
+  byte-identical.
+- **Rudy must restart his UI server** (port 5177) to get the sample upload and the menu.
+
+### Next steps
+0. Rudy tests the sample layer and the 118 presets (restart the UI first).
+0b. **Animals, crowd, record scratch** (plan below in the eighth session's step 0b). On a sample layer a
+   scratch = a fast speed curve; the UI has no speed curve yet (only the constant pitch knob).
+1. Ideas: a waveform thumbnail on sample layers; keep added layers when switching presets (optional).
+
+## Earlier (2026-12-09, eighth session: full preset library + folding sidebar)
 
 Rudy: "finish all presets and I will then test... if you need to add accordion and collapse do so".
 Committed locally, **nothing pushed**. He has not heard any of it yet.

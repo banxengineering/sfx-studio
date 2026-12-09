@@ -566,6 +566,7 @@ function sourceLabel(src) {
   if (!src) return "";
   if (src.type === "noise") return `${src.color || "white"} noise`;
   if (src.type === "shepard") return `shepard ${src.wave || "sine"}`;
+  if (src.type === "sample") return "sample";
   return src.type;
 }
 
@@ -574,7 +575,7 @@ function buildLayers() {
   panel.hidden = state.engine !== "cinematic" || !recipe;
   if (panel.hidden) return;
   const layers = recipe.layers.map((l, i) => ({ name: l.name || `layer ${i + 1}`, src: l.source, filter: !!l.filter,
-    osc: !!l.source && (l.source.freq !== undefined || l.source.type === "shepard") }));
+    osc: !!l.source && (l.source.freq !== undefined || ["shepard", "sample"].includes(l.source.type)) }));
   // Rebuild rows when names change or a layer gains/loses a filter (so its Tone knob appears).
   const key = state.preset + "|" + layers.map((l) => l.name + (l.filter ? "~" : "")).join(",");
   if (key !== layersKey) {
@@ -605,6 +606,7 @@ const ADD_SOURCES = [
   { group: "Noise", label: "Pink", name: "pink noise", hint: "softer noise, whooshes", spec: { type: "noise", color: "pink", filter: "lp", cutoff: 4000 } },
   { group: "Noise", label: "Brown", name: "brown noise", hint: "rumble", spec: { type: "noise", color: "brown", filter: "lp", cutoff: 400 } },
   { group: "Noise", label: "Crackle", hint: "grit, fire, gravel, debris (freq = grains/s)", spec: { type: "crackle", freq: 800, filter: "bp", cutoff: 3000 } },
+  { group: "Sample", label: "WAV / MP3 file…", sample: true, hint: "your own recording (WAV, MP3, OGG, FLAC). You can also drop a file on the Layers panel." },
 ];
 
 function addLayer(src) {
@@ -614,6 +616,43 @@ function addLayer(src) {
   for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
   state.added.push({ name, glide: 0, q: 0.8, attack: 0.005, decay: Math.min(1.5, state.length || 1.5), start: 0, drive: 0, cutoff: 1000, ...src.spec });
   scheduleRender({ delay: 0, play: true });
+}
+
+// ---------- sample layers ----------
+// The browser decodes the file (anything it can play: WAV, MP3, OGG, FLAC), resamples it to 48 kHz
+// and sends float32 PCM to the server, which saves a WAV in <export folder>/samples/.
+const SAMPLE_RATE = 48000, SAMPLE_MAX_S = 120;
+async function uploadSample(file) {
+  if (state.engine !== "cinematic" || !current) return;
+  if (state.added.length >= 8) { showNote("At most 8 added layers."); return; }
+  showNote(`Loading ${file.name}…`);
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    let dec;
+    try { dec = await actx.decodeAudioData(await file.arrayBuffer()); }
+    catch (_) { throw new Error(`${file.name}: the browser can't decode this file (try WAV or MP3)`); }
+    const nch = Math.min(2, dec.numberOfChannels);
+    const dur = Math.min(dec.duration, SAMPLE_MAX_S);
+    const off = new OfflineAudioContext(nch, Math.max(1, Math.round(dur * SAMPLE_RATE)), SAMPLE_RATE);
+    const node = off.createBufferSource();
+    node.buffer = dec; node.connect(off.destination); node.start();
+    const res = await off.startRendering();
+    const pcm = new Float32Array(res.length * nch);
+    for (let c = 0; c < nch; c++) pcm.set(res.getChannelData(c), c * res.length);
+    const q = new URLSearchParams({ name: file.name, rate: SAMPLE_RATE, channels: nch });
+    const r = await fetch("/api/sample?" + q, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: pcm });
+    const info = await r.json();
+    if (!r.ok) throw new Error(info.error || r.statusText);
+    const stem = file.name.replace(/\.[^.]+$/, "").replace(/[^\w\- ]+/g, "").trim().slice(0, 18) || "sample";
+    addLayer({ label: stem, spec: { type: "sample", file: info.file, dur: info.length, trim: 0, decay: Math.min(30, info.length),
+      attack: 0.002, fade: 0.05, filter: "off", reverse: false } });
+    if (dec.duration > SAMPLE_MAX_S) showNote(`${file.name}: only the first ${SAMPLE_MAX_S} s were loaded.`);
+  } catch (e) { showNote(e.message); }
+}
+
+function showNote(text) {
+  $("notes").innerHTML = "";
+  $("notes").append(el("div", null, text));
 }
 
 function removeLayer(name) {
@@ -628,6 +667,27 @@ function addedControls(a) {
   const knobs = el("div", "knob-row");
   const knob = (k, opts) => knobs.append(makeKnob({ ...opts, value: a[k], small: true,
     onInput: (v) => { a[k] = v; scheduleRender({ delay: 220, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
+  if (a.type === "sample") {
+    const max = Math.max(0.05, a.dur || 30);
+    knob("start", { label: "start", min: 0, max: 10, def: 0, step: 0.01, unit: "s" });
+    knob("trim", { label: "trim", min: 0, max: max, def: 0, step: 0.005, unit: "s" });
+    knob("decay", { label: "length", min: 0.02, max: Math.min(30, max), def: Math.min(30, max), log: true, unit: "s" });
+    knob("attack", { label: "attack", min: 0, max: 2, def: 0.002, step: 0.001, unit: "s" });
+    knob("fade", { label: "fade", min: 0, max: Math.min(30, max), def: 0.05, step: 0.005, unit: "s" });
+    knob("cutoff", { label: "cutoff", min: 20, max: 20000, def: 1000, log: true, unit: "Hz" });
+    knob("q", { label: "reso", min: 0.5, max: 10, def: 0.8, log: true });
+    knob("drive", { label: "drive", min: 0, max: 1, def: 0 });
+    const rev = el("button", "btn small rev" + (a.reverse ? " on" : ""), "⇄ reverse");
+    rev.title = "Play this sample backwards";
+    rev.setAttribute("aria-pressed", !!a.reverse);
+    rev.onclick = () => { a.reverse = !a.reverse; rev.classList.toggle("on", a.reverse); rev.setAttribute("aria-pressed", a.reverse); scheduleRender({ delay: 0, play: true }); };
+    const seg = makeSeg(["off", "lp", "hp", "bp"], a.filter, (v) => { a.filter = v; scheduleRender({ delay: 0, play: true }); }, true);
+    seg.title = "Filter: off, low-pass, high-pass, band-pass";
+    const filt = el("div", "filter-pick");
+    filt.append(el("small", null, "filter"), seg, rev);
+    box.append(filt, knobs);
+    return box;
+  }
   if (a.type !== "noise") {
     const dens = a.type === "crackle";
     knob("freq", { label: dens ? "density" : a.type === "shepard" ? "low" : "freq", min: 20, max: 8000, def: a.freq, log: true, unit: dens ? "/s" : "Hz" });
@@ -971,9 +1031,15 @@ async function init() {
     }
     const b = el("button", null, src.label);
     b.title = src.hint;
-    b.onclick = () => { lmenu.hidden = true; addLayer(src); };
+    if (src.sample) b.className = "wide";
+    b.onclick = () => { lmenu.hidden = true; if (src.sample) $("sample-file").click(); else addLayer(src); };
     grid.append(b);
   }
+  $("sample-file").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) uploadSample(f); };
+  const lp = $("layers-panel");
+  lp.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); lp.classList.add("drop"); } });
+  lp.addEventListener("dragleave", (e) => { if (!lp.contains(e.relatedTarget)) lp.classList.remove("drop"); });
+  lp.addEventListener("drop", (e) => { e.preventDefault(); lp.classList.remove("drop"); const f = e.dataTransfer.files[0]; if (f) uploadSample(f); });
   $("add-layer").onclick = (e) => { e.stopPropagation(); lmenu.hidden = !lmenu.hidden; };
   document.addEventListener("click", (e) => { if (!lmenu.contains(e.target)) lmenu.hidden = true; });
   const about = $("about-menu");

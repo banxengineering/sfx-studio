@@ -282,6 +282,10 @@ kbd + kbd { margin-left: 2px; }
 #layer-menu .menu-head { color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; padding: 6px 4px 2px; }
 #layer-menu .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 2px; }
 #layer-menu .menu-grid button { padding: 4px 8px; font-size: 12px; border-radius: 6px; }
+#layer-menu .menu-grid button.wide { grid-column: 1 / -1; }
+.layers-panel.drop { outline: 2px dashed var(--accent); outline-offset: -4px; }
+.layer-extra .rev { margin-top: 4px; font-size: 11px; padding: 2px 8px; }
+.layer-extra .rev.on { color: var(--accent); border-color: var(--accent); }
 .layer-group { border: 1px solid #4a3a22; border-radius: 10px; background: #17140f; }
 .layer-group .layer { border: 0; background: none; }
 .layer.added .layer-name b { color: var(--accent); display: flex; align-items: center; gap: 4px; }

@@ -15,10 +15,14 @@ const mixdsp = require("../dsp/mix");
 const wav = require("../dsp/wav");
 const fxdsp = require("../dsp/fx");
 const cli = require("../sfx");
+const samples = require("../samples");
+const crypto = require("crypto");
 
 const STATIC = { "/": "index.html", "/app.js": "app.js", "/style.css": "style.css" };
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 const MAX_BODY = 1 << 20;
+const MAX_SAMPLE_BODY = 64 << 20; // float32 PCM: ~2.9 min of 48 kHz stereo
+const MAX_SAMPLE_SECONDS = 120;
 
 // The knobs the page shows for retro sounds (a short, useful subset of jsfxr's params).
 const RETRO_KNOBS = ["p_base_freq", "p_freq_ramp", "p_env_attack", "p_env_sustain", "p_env_punch",
@@ -72,7 +76,7 @@ function render(req) {
   }
   if (req.engine === "cinematic") {
     const recipe = cinematicRecipe(req);
-    const out = layerEngine.renderRecipe(recipe);
+    const out = layerEngine.renderRecipe(recipe, { samples: samples.load(recipe, defaultExportDir) });
     const { buf, clipped } = wav.encode([out.L, out.R], out.rate, out.bits);
     return { wav: buf.toString("base64"),
       info: { engine: "cinematic", seed: recipe.seed, ...mixdsp.stats(out.L, out.R, out.rate), rate: out.rate,
@@ -97,9 +101,46 @@ function exportSound(req) {
     return cli.writeSound(p, seedOf(req.seed), out, { preset: req.preset }, { fx: req.fx || undefined });
   }
   if (req.engine === "cinematic") {
-    return cli.writeCinematic(cinematicRecipe(req), out, { preset: req.preset }, {});
+    return cli.writeCinematic(cinematicRecipe(req), out, { preset: req.preset }, { sampleDir: defaultExportDir });
   }
   throw new Error(`unknown engine "${req.engine}"`);
+}
+
+// Upload from the page: the browser decodes the file (WAV, MP3, OGG, FLAC) and sends float32 PCM,
+// one channel after the other. Saved as a 24-bit WAV in <export folder>/samples/; the name carries
+// a short hash so the same audio uploaded twice is one file.
+function saveSample(body, q) {
+  const rate = parseInt(q.get("rate"), 10), nch = parseInt(q.get("channels"), 10);
+  if (![22050, 32000, 44100, 48000, 88200, 96000].includes(rate)) throw new Error("unsupported sample rate");
+  if (nch !== 1 && nch !== 2) throw new Error("samples must be mono or stereo");
+  if (body.length === 0 || body.length % (4 * nch)) throw new Error("bad sample data");
+  const n = body.length / 4 / nch;
+  if (n / rate > MAX_SAMPLE_SECONDS) throw new Error(`samples can be at most ${MAX_SAMPLE_SECONDS} s long`);
+  const f = new Float32Array(body.buffer.slice(body.byteOffset, body.byteOffset + body.length));
+  const channels = Array.from({ length: nch }, (_, c) => Float64Array.from(f.subarray(c * n, (c + 1) * n), (v) => (Number.isFinite(v) ? v : 0)));
+  const peak = channels.reduce((m, ch) => ch.reduce((a, v) => Math.max(a, Math.abs(v)), m), 0);
+  if (peak > 1) for (const ch of channels) for (let i = 0; i < n; i++) ch[i] /= peak; // decoded MP3s can overshoot
+  const { buf } = wav.encode(channels, rate, 24);
+  const hash = crypto.createHash("sha1").update(buf).digest("hex").slice(0, 8);
+  const base = safeName(String(q.get("name") || "sample").replace(/\.(wav|mp3|ogg|flac|m4a|aac|aiff?)$/i, "")).replace(/\s+/g, "_").slice(0, 60);
+  const file = `samples/${base}-${hash}.wav`;
+  const abs = path.join(defaultExportDir, file);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  if (!fs.existsSync(abs)) fs.writeFileSync(abs, buf);
+  return { file, length: Math.round((n / rate) * 1000) / 1000, channels: nch, rate, normalized: peak > 1 };
+}
+
+function readBody(req, max) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > max) { reject(new Error("request too large")); req.destroy(); } else chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
 }
 
 function send(res, code, body, type = "application/json; charset=utf-8") {
@@ -107,19 +148,9 @@ function send(res, code, body, type = "application/json; charset=utf-8") {
   res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
-function readJson(req) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on("data", (c) => {
-      size += c.length;
-      if (size > MAX_BODY) { reject(new Error("request too large")); req.destroy(); } else chunks.push(c);
-    });
-    req.on("end", () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}")); } catch (e) { reject(new Error("bad JSON")); }
-    });
-    req.on("error", reject);
-  });
+async function readJson(req) {
+  const body = await readBody(req, MAX_BODY);
+  try { return JSON.parse(body.toString("utf8") || "{}"); } catch (e) { throw new Error("bad JSON"); }
 }
 
 let defaultExportDir = path.resolve("sfx-exports");
@@ -138,6 +169,10 @@ function start({ port = 5177, open = true, exportDir } = {}) {
       }
       if (req.method === "GET" && url === "/api/meta") return send(res, 200, meta());
       if (req.method === "POST" && url === "/api/render") return send(res, 200, render(await readJson(req)));
+      if (req.method === "POST" && url === "/api/sample") {
+        if (!String(req.headers["content-type"] || "").startsWith("application/octet-stream")) return send(res, 415, { error: "send raw PCM" });
+        return send(res, 200, saveSample(await readBody(req, MAX_SAMPLE_BODY), new URL(req.url, "http://x").searchParams));
+      }
       if (req.method === "POST" && url === "/api/export") return send(res, 200, exportSound(await readJson(req)));
       send(res, 404, { error: "not found" });
     } catch (e) {

@@ -36,6 +36,14 @@ mute, solo, gain, pan, tone (moves its filter) and pitch (moves its oscillator).
 written into the exported recipe, so it still re-renders exactly. Layer changes live in the history,
 not in the address bar.
 
+**+ Add layer** adds a tone, noise or crackle layer, or your own recording: pick "WAV / MP3 file"
+or drop a file on the Layers panel (WAV, MP3, OGG, FLAC; up to 120 s). The browser decodes it, the
+server saves it as a WAV in `<export folder>/samples/`. A sample layer has start, trim, length,
+attack, fade, filter, drive and reverse; the row's pitch knob changes its speed, like a tape. In a
+recipe it is `{ "type": "sample", "file": "samples/x.wav", "trim": 0, "speed": 1, "reverse": false }`,
+with the path relative to the recipe. Export and `sfx render -o` copy the samples next to the new
+recipe, so it re-renders on its own.
+
 ## Cinematic presets
 
 48 kHz 24-bit stereo, layered synthesis, every seed different:

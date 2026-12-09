@@ -14,6 +14,7 @@ const cinematic = require("./recipes/cinematic");
 const mixdsp = require("./dsp/mix");
 const wav = require("./dsp/wav");
 const fxdsp = require("./dsp/fx");
+const samples = require("./samples");
 
 function writeSound(p, seed, outPath, meta, opts) {
   let r;
@@ -34,11 +35,16 @@ function addMasterFx(recipe, chain) {
   try { return layerEngine.addMasterFx(recipe, chain); } catch (e) { die(e.message); }
 }
 
+// opts.sampleDir: the folder the recipe's sample paths are relative to (default: the output folder).
+// Samples are copied next to the new recipe so its sidecar renders on its own.
 function writeCinematic(recipe, outPath, meta, opts) {
-  let out;
-  try { out = layerEngine.renderRecipe(recipe); } catch (e) { die(e.message); }
-  const { buf, clipped } = wav.encode([out.L, out.R], out.rate, out.bits);
   const abs = path.resolve(outPath);
+  let out;
+  try {
+    samples.copy(recipe, opts.sampleDir || path.dirname(abs), path.dirname(abs));
+    out = layerEngine.renderRecipe(recipe, { samples: samples.load(recipe, path.dirname(abs)) });
+  } catch (e) { die(e.message); }
+  const { buf, clipped } = wav.encode([out.L, out.R], out.rate, out.bits);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, buf);
   const st = mixdsp.stats(out.L, out.R, out.rate);
@@ -250,7 +256,7 @@ function main() {
         if (baseSeed !== null) data.seed = baseSeed;
         if (a.fx) addMasterFx(data, a.fx);
         const fallback = a._[1].replace(/(\.recipe)?\.json$/i, "") + ".wav";
-        results.push(writeCinematic(data, outPaths(a.out, 1, fallback)[0], { source: a._[1] }, opts));
+        results.push(writeCinematic(data, outPaths(a.out, 1, fallback)[0], { source: a._[1] }, { ...opts, sampleDir: path.dirname(path.resolve(a._[1])) }));
         report(results, a.json);
         return;
       }

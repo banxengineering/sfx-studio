@@ -12,6 +12,6 @@
     "node": ">=16"
   },
   "scripts": {
-    "test": "node test/fx.test.js"
+    "test": "node test/fx.test.js && node test/sample.test.js"
   }
 }

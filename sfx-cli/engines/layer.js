@@ -11,6 +11,8 @@
 //     "source": { "type": "sine", "freq": [[0,90],[1.2,32]] },
 //               // crackle: { "type": "crackle", "density": 800 (grains/s, curve), "decay": 2 (ms), "stereo": true }
 //               // shepard: { "type": "shepard", "low": 40, "octaves": 6, "speed": 0.5 (octaves/s, curve), "wave": "sine"|"saw" }
+//               // sample: { "type": "sample", "file": "samples/hit.wav", "trim": 0 (s skipped), "speed": 1 (curve, 2 = octave up), "reverse": false }
+//               //   the audio is passed in: renderRecipe(recipe, { samples: { "samples/hit.wav": { channels, rate } } })
 //     "filter": { "type": "lp", "cutoff": 800, "q": 0.7, "slope": 24 },   // or a list of filters
 //     "drive": 0.3, "am": { "rate": [[0,2],[4,16]], "depth": 0.5 },
 //     "env": [[0,0],[0.005,1],[1.5,0,-4]], "gain": -3, "pan": 0
@@ -26,10 +28,10 @@ const mix = require("../dsp/mix");
 const { mulberry32, deriveSeed } = require("../dsp/rng");
 const fx = require("../dsp/fx");
 
-const SOURCE_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise", "crackle"];
+const SOURCE_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise", "crackle", "sample"];
 const LAYER_KEYS = new Set(["name", "offset", "length", "source", "filter", "drive", "am", "env", "gain", "pan", "mute", "fx"]);
 
-function renderSource(src, n, rate, seed, where) {
+function renderSource(src, n, rate, seed, where, samples) {
   if (!src || typeof src !== "object") throw new Error(`${where}: "source" is missing`);
   const type = src.type;
   const f = (key, def, exp = true) => curve.render(src[key] !== undefined ? src[key] : def, n, rate, `${where}.source.${key}`, { exp });
@@ -54,6 +56,7 @@ function renderSource(src, n, rate, seed, where) {
       if (!(decay >= 0.1 && decay <= 50)) throw new Error(`${where}.source.decay: between 0.1 and 50 ms`);
       return crackle(n, rate, f("density", 800, false), decay, src.stereo !== false, mulberry32(deriveSeed(seed, 4)));
     }
+    case "sample": return playSample(src, n, rate, f("speed", 1, false), samples, where);
     case "noise":
       return noise(n, src.color, src.stereo !== false, deriveSeed(seed, 2), deriveSeed(seed, 3));
     default:
@@ -61,7 +64,32 @@ function renderSource(src, n, rate, seed, where) {
   }
 }
 
-function renderLayer(layer, idx, recipe, rate, total, notes) {
+// Plays decoded audio at a (moving) speed with linear interpolation; silence after its end.
+function playSample(src, n, rate, speed, samples, where) {
+  const pcm = samples && samples[src.file];
+  if (!pcm) throw new Error(`${where}.source: sample "${src.file}" is not loaded`);
+  const a = pcm.channels[0], b = pcm.channels[1] || a, len = a.length;
+  const trim = src.trim !== undefined ? +src.trim : 0;
+  if (!(trim >= 0)) throw new Error(`${where}.source.trim: 0 or more seconds`);
+  const L = new Float64Array(n), R = b === a ? L : new Float64Array(n);
+  const step = pcm.rate / rate, rev = !!src.reverse;
+  let pos = trim * pcm.rate;
+  for (let i = 0; i < n && pos < len - 1; i++) {
+    const i0 = Math.floor(pos), t = pos - i0;
+    const j0 = rev ? len - 1 - i0 : i0, j1 = rev ? j0 - 1 : j0 + 1;
+    L[i] = a[j0] + (a[j1] - a[j0]) * t;
+    if (R !== L) R[i] = b[j0] + (b[j1] - b[j0]) * t;
+    pos += Math.max(0.05, Math.min(16, speed[i])) * step;
+  }
+  return { L, R };
+}
+
+// Every sample file a recipe uses (for loaders: sfx.js, the UI server).
+function sampleFiles(recipe) {
+  return [...new Set((recipe.layers || []).map((l) => l.source).filter((s) => s && s.type === "sample").map((s) => String(s.file)))];
+}
+
+function renderLayer(layer, idx, recipe, rate, total, notes, samples) {
   const where = `layer ${idx + 1}${layer.name ? ` "${layer.name}"` : ""}`;
   for (const k of Object.keys(layer)) if (!LAYER_KEYS.has(k)) notes.push(`${where}: unknown key "${k}" ignored`);
   let steps;
@@ -72,7 +100,7 @@ function renderLayer(layer, idx, recipe, rate, total, notes) {
   if (n === 0) { notes.push(`${where}: starts after the sound ends; skipped`); return null; }
   const seed = deriveSeed(recipe.seed || 0, idx + 1);
 
-  let { L, R } = renderSource(layer.source, n, rate, seed, where);
+  let { L, R } = renderSource(layer.source, n, rate, seed, where, samples);
   const stereo = L !== R;
 
   const filters = layer.filter ? (Array.isArray(layer.filter) ? layer.filter : [layer.filter]) : [];
@@ -132,7 +160,7 @@ function runMaster(ops, L, R, rate, notes) {
   return { ...res, leveled: steps.some((s) => fx.LEVEL_OPS.has(s.name)) && fx.LEVEL_OPS.has(last) };
 }
 
-function renderRecipe(recipe) {
+function renderRecipe(recipe, opts = {}) {
   const notes = [];
   if (!recipe || recipe.engine !== "layer") throw new Error('recipe needs "engine": "layer"');
   if (!(recipe.length > 0) || recipe.length > 120) throw new Error('recipe "length" must be between 0 and 120 seconds');
@@ -148,7 +176,7 @@ function renderRecipe(recipe) {
 
   recipe.layers.forEach((layer, i) => {
     if (layer.mute) return;
-    const out = renderLayer(layer, i, recipe, rate, total, notes);
+    const out = renderLayer(layer, i, recipe, rate, total, notes, opts.samples);
     if (!out) return;
     for (let k = 0; k < out.L.length; k++) { L[out.start + k] += out.L[k]; R[out.start + k] += out.R[k]; }
   });
@@ -212,4 +240,4 @@ function roomAfterReverse(master) {
   if (t > 0) master.splice(last + 1, 0, `pad ${Math.round(t * 100) / 100}`);
 }
 
-module.exports = { renderRecipe, addMasterFx, SOURCE_TYPES };
+module.exports = { renderRecipe, addMasterFx, sampleFiles, SOURCE_TYPES };

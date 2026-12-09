@@ -770,6 +770,11 @@ function shiftPitch(layer, semitones) {
   if (!src) return;
   if (src.freq !== undefined) src.freq = mapValue(src.freq, scaler(semitones, 10, 20000));
   if (src.type === "shepard" && src.low !== undefined) src.low = mapValue(src.low, scaler(semitones, 10, 2000));
+  // Samples: pitch is playback speed (faster = higher and shorter, like a tape).
+  if (src.type === "sample") {
+    const k = Math.pow(2, semitones / 12);
+    src.speed = mapValue(src.speed !== undefined ? src.speed : 1, (x) => Math.round(Math.max(0.05, Math.min(16, x * k)) * 1e4) / 1e4);
+  }
 }
 
 // Filter cutoffs.
@@ -810,9 +815,33 @@ function applyLayerEdits(recipe, edits) {
 // (so the saved recipe re-renders exactly). spec: { name, type, color (noise), freq (Hz), glide
 // (semitones over the layer; for crackle, freq = grains/s), filter "off"|"lp"|"hp"|"bp", cutoff, q, attack, decay, start (s), drive }.
 // The global pitch moves them like the preset's own layers; the sound grows to fit them.
-const ADD_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise", "crackle"];
+const ADD_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise", "crackle", "sample"];
+// Uploaded samples live in a "samples" folder next to the recipe; nothing else may be named.
+const SAMPLE_FILE = /^samples\/[\w\-. ]{1,80}\.wav$/;
 const ADD_RANGES = { freq: [20, 8000], glide: [-48, 48], cutoff: [20, 20000], q: [0.5, 10], attack: [0, 5],
-  decay: [0.01, 30], start: [0, 30], drive: [0, 1] };
+  decay: [0.01, 30], start: [0, 30], drive: [0, 1], trim: [0, 600], fade: [0, 30] };
+// A sample layer: plays the file from "trim", for "decay" seconds (its length), with a short
+// attack and a linear fade-out at the end, so the sample keeps its own shape.
+function addSample(recipe, s, name, where, num, pitch) {
+  const file = String(s.file || "");
+  if (!SAMPLE_FILE.test(file) || file.includes("..")) throw new Error(`${where}: sample file must be samples/<name>.wav`);
+  const a = r3(num("attack", 0.002)), len = r3(Math.max(a + 0.01, num("decay", 1.5))), start = r3(num("start", 0));
+  const fade = r3(Math.max(0.005, Math.min(len - a, num("fade", 0.05))));
+  const source = { type: "sample", file, ...(num("trim", 0) ? { trim: r3(num("trim", 0)) } : {}), ...(s.reverse ? { reverse: true } : {}) };
+  const layer = { name, ...(start ? { offset: start } : {}), length: len, source };
+  if (s.filter && s.filter !== "off") {
+    if (!["lp", "hp", "bp"].includes(s.filter)) throw new Error(`${where}: filter must be off, lp, hp or bp`);
+    layer.filter = { type: s.filter, cutoff: r2(num("cutoff", 1000)), q: r2(num("q", 0.8)) };
+  }
+  const drive = num("drive", 0);
+  if (drive) layer.drive = r2(drive);
+  layer.env = a ? [[0, 0], [a, 1], [r3(len - fade), 1], [len, 0]] : [[0, 1], [r3(len - fade), 1], [len, 0]];
+  layer.gain = -3;
+  if (pitch) shiftPitch(layer, pitch);
+  recipe.layers.push(layer);
+  recipe.length = Math.min(60, Math.max(recipe.length, r3(start + len)));
+}
+
 function addLayers(recipe, specs, pitch = 0) {
   if (!Array.isArray(specs)) throw new Error("added layers must be a list");
   if (specs.length > 8) throw new Error("at most 8 added layers");
@@ -829,6 +858,7 @@ function addLayers(recipe, specs, pitch = 0) {
     const name = String(s.name || `+${type}`).slice(0, 40);
     if (names.has(name)) throw new Error(`${where}: the name "${name}" is already used`);
     names.add(name);
+    if (type === "sample") { addSample(recipe, s, name, where, num, pitch); return; }
     const a = r3(num("attack", 0.005)), len = r3(a + num("decay", 1.5)), start = r3(num("start", 0));
     const f = num("freq", 110), g = num("glide", 0);
     const freq = g ? [[0, r2(f)], [len, r2(Math.max(10, Math.min(20000, f * Math.pow(2, g / 12))))]] : r2(f);
