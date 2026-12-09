@@ -3,7 +3,7 @@
 ## START HERE (update 2026-12-09, third session)
 
 **Milestones 1 and 2 are built and committed locally (not pushed).** Next: the simple UI, see PLAN.md
-"UI" section (Rudy: "keep it simple but I want our UI to look better than the original" = sfx.me/jsfxr page).
+"UI" section (Rudy: "keep it simple but I want our UI to look better than the original" = the sfxr.me/jsfxr page).
 First step: check audio/ui's license and its vanilla headless package; then build `sfx ui`. After the UI:
 more cinematic presets, `layer`/`chain`, `analyze`. Still waiting on Rudy's verdict on the test sounds in
 `test-platformer/audio/cinematic/` (sub booms, risers, riser_noise_hot, retro_boom_big_fx, retro_powerup_fx).
