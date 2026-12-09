@@ -1,6 +1,30 @@
 # Status
 
-## START HERE (handoff 2026-12-09, ninth session: menu, sample layer, reverse tail, header)
+## START HERE (handoff 2026-12-09, tenth session: export/open recipe, docs, first push)
+
+**Pushed** to https://github.com/banxengineering/sfx-studio (public), branch `main`. Rudy OK'd the push.
+
+**Done this session**
+- Export panel: WAV / Recipe / Both switch; **Download** saves the choice in one click (E); **Save to folder**
+  writes the same choice. Rudy asked for this after editing gunshot and finding no way to keep his edits.
+- Recipes carry a `studio` block (whole page state). **Open recipe…** or dropping a .json on the page restores it
+  exactly (tested: audio identical after reopen, cinematic and retro; `sfx render` of the download = the WAV).
+  Recipes from `sfx gen` open as preset + seed + intensity/pitch/fx (gen now writes those into `info`).
+- `sfx gen retro:jump`: the retro preset when a layer preset has the same name (explosion, jump, powerUp).
+- Retro engine now uses the npm `jsfxr` 1.4.1 package (byte-identical to the old local clone); `jsfxr/` stays
+  ignored and optional. Fresh clone + `npm install` + `npm test` checked.
+- Docs: new README with screenshots (`docs/images/`), `docs/studio.md`, `cli.md`, `presets.md` (generated from
+  `sfx presets`), `recipes.md`, `architecture.md`, CONTRIBUTING.md, LICENSE. Rudy chose **MIT** and to keep
+  PLAN.md / STATUS.md public at the root.
+
+**Next steps**
+1. Rudy restarts his UI server (port 5177) and tries Download / Open recipe on his gunshot edit, plus last session's
+   untested work (sample layer, reverse tail, Help menu, 118 presets).
+2. Animals, crowd, record scratch presets (eighth session's plan below).
+3. Screenshots: regenerate with the Playwright script approach in this file if the UI changes (viewport 1600x1000,
+   export folder field set to D:/MyGame/audio/sfx so no local paths show).
+
+## Earlier (2026-12-09, ninth session: menu, sample layer, reverse tail, header)
 
 Committed locally, **nothing pushed**. Tree clean. Rudy has not heard or seen any of it yet.
 
