@@ -48,6 +48,16 @@ Committed locally, **nothing pushed**. He has not heard any of it yet.
    resolves paths relative to the recipe). Layer controls: usual M/S/gain/pan/tone + start, pitch (resample),
    trim start, fade out, filter, reverse. Export copies the sample next to the recipe. Test: Node render +
    Playwright upload of a WAV and an MP3.
+0b. **Rudy asked: animals, crowd, record scratch** (build after the sample layer). Plan, by how well synthesis does them:
+   - Good by synthesis: rattlesnake rattle, snake hiss, frog croak (AM pulses), owl hoot, wolf howl (glide +
+     vibrato + formants), cat meow (formant glide), cow moo, elephant trumpet, chicken cluck, cricket/bee (done).
+     Hard (honest ceiling, sample layer is better): dog bark, horse neigh, human voices.
+   - Crowd: applause (dense clap grains: convincing), cheer (formant noise swell + whistles), boo, stadium roar,
+     crowd murmur/walla (formant-filtered babble: ok-ish).
+   - Record: record_scratch (vinyl back-and-forth: band noise + tone on a fast pitch curve), record_stop /
+     tape stop, rewind. Also a `tapestop` effect for any sound, and on a sample layer a scratch = playback-rate
+     curve (best version once samples exist).
+   New categories in the sidebar: "Animals", "Crowd", "Record & tape".
 1. Rudy restarts the UI, tests the presets, gives verdicts; tune from them (tuning so far is by numbers only).
 2. Still open from before: A/B explosion_rolling vs his reference; seamless loop option (rain, wind, fire,
    hums); `sfx analyze`; sample layer.
