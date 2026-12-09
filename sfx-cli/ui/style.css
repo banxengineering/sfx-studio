@@ -26,6 +26,7 @@ body {
   font: 14px/1.45 Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
 }
 button, input { font: inherit; color: inherit; }
@@ -220,6 +221,33 @@ kbd + kbd { margin-left: 2px; }
 .fx-card .choices { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px; }
 .fx-card .knob-row { gap: 0; }
 
+/* ---------- layers ---------- */
+.hint { font-size: 11px; color: var(--dim); }
+.layer-list { display: flex; flex-direction: column; gap: 4px; }
+.layer {
+  display: grid; grid-template-columns: minmax(110px, 1fr) 28px 28px repeat(4, 64px); align-items: center; gap: 6px;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px 10px 3px 14px;
+}
+.layer.layer-head { background: none; border-color: transparent; padding-top: 0; padding-bottom: 0; }
+.layer-head span { font-size: 11px; color: var(--dim); text-align: center; }
+.layer.silent .layer-name, .layer.silent .knob { opacity: .38; }
+.layer .layer-name, .layer .knob { transition: opacity .12s; }
+.layer-name { display: flex; flex-direction: column; min-width: 0; }
+.layer-name b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-name small { color: var(--dim); font: 11px var(--mono); }
+.ms {
+  width: 28px; height: 26px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--panel);
+  color: var(--muted); font: 600 11px var(--mono); cursor: pointer; padding: 0; transition: all .12s;
+}
+.ms:hover { border-color: #46505d; color: var(--text); }
+.ms.mute.on { background: #3a1c1a; border-color: #8c3b33; color: #ff8a7d; }
+.ms.solo.on { background: #2d2516; border-color: var(--accent-2); color: var(--accent); }
+.layer .knob.small { width: 64px; padding: 0; flex-direction: row; gap: 4px; justify-content: center; }
+.layer .knob.small svg { width: 30px; height: 30px; }
+.layer .knob .lbl { display: none; }
+.layer .knob .val { width: 30px; text-align: left; }
+.knob-gap { width: 64px; }
+
 .export { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field span { font-size: 11px; color: var(--dim); }
@@ -238,7 +266,7 @@ kbd + kbd { margin-left: 2px; }
 }
 .history-label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .12em; flex: none; }
 .history-list { display: flex; gap: 8px; overflow-x: auto; min-height: 54px; }
-.history-list { flex: 1; }
+.history-list { flex: 1; min-width: 0; }
 .clear-hist {
   flex: none; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: transparent;
   color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; transition: all .12s;
@@ -261,5 +289,8 @@ kbd + kbd { margin-left: 2px; }
 @media (max-width: 1150px) {
   .layout { grid-template-columns: 200px minmax(0, 1fr); }
   .side { grid-column: 1 / -1; flex-direction: row; }
-  body { overflow: auto; }
+  html, body { height: auto; }
+  body { overflow: auto; min-height: 100%; }
+  .stage { overflow: visible; }
+  .presets { max-height: 80vh; align-self: start; position: sticky; top: 18px; }
 }

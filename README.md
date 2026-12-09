@@ -31,6 +31,23 @@ runs on the local server with the same code as the CLI, so `sfx render` on an ex
 rebuilds the identical file. The address bar holds preset, seed and effects (`#sub_boom/7/reverb hall wet=0.3`),
 so a sound can be bookmarked. The server only answers on 127.0.0.1.
 
+Cinematic sounds show a **Layers** panel: every layer of the recipe (sub, crack, saws, air...) gets
+mute, solo, gain, pan, tone (moves its filter) and pitch (moves its oscillator). The changes are
+written into the exported recipe, so it still re-renders exactly. Layer changes live in the history,
+not in the address bar.
+
+## Cinematic presets
+
+48 kHz 24-bit stereo, layered synthesis, every seed different:
+sub_boom, impact_hit, braam, whoosh, cymbal_crash, reverse_cymbal, riser_noise, riser_synth,
+riser_shepard (endless-rise illusion), downlifter, tension_drone, glitch_stutter.
+
+```
+node sfx-cli/sfx.js gen impact_hit --seed 3 --intensity 0.9 -o hit.wav --play
+node sfx-cli/sfx.js gen riser_shepard --length 8 --pitch -3 -o riser.wav
+node sfx-cli/sfx.js presets     # all presets with a one-line description
+```
+
 To type plain `sfx` from anywhere, run `npm link` once inside `sfx-cli/`.
 
 ## What you get per sound

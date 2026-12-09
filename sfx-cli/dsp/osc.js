@@ -115,4 +115,29 @@ function metallic(freq, rate, rand) {
   return mono(out);
 }
 
-module.exports = { sine, triangle, saw, square, supersaw, fm, metallic };
+// Shepard tone: one voice per octave, all gliding up (or down) together. Each voice's
+// loudness follows a raised-cosine bell over the octave range, so voices fade in at the
+// bottom and out at the top and the sum seems to rise forever. speed (per-sample array):
+// octaves per second, negative = falling. wave: "sine" (pure) or "saw" (brighter, band-limited).
+function shepard(n, rate, { low = 40, octaves = 6, wave = "sine" }, speed, rand) {
+  octaves = Math.max(2, Math.min(10, Math.round(octaves)));
+  const out = new Float64Array(n);
+  const pos = new Float64Array(n);  // glide position in octaves, wrapped to 0..octaves
+  let p = 0;
+  for (let i = 0; i < n; i++) { pos[i] = p; p += speed[i] / rate; p -= Math.floor(p / octaves) * octaves; }
+  const norm = 2 / octaves;
+  for (let v = 0; v < octaves; v++) {
+    let ph = rand();
+    for (let i = 0; i < n; i++) {
+      let x = pos[i] + v; if (x >= octaves) x -= octaves;
+      const f = low * Math.pow(2, x);
+      const dt = Math.min(0.5, f / rate);
+      const amp = norm * (0.5 - 0.5 * Math.cos(2 * Math.PI * x / octaves));
+      out[i] += amp * (wave === "saw" ? 2 * ph - 1 - blep(ph, dt) : Math.sin(TWO_PI * ph));
+      ph += dt; ph -= Math.floor(ph);
+    }
+  }
+  return mono(out);
+}
+
+module.exports = { sine, triangle, saw, square, supersaw, fm, metallic, shepard };

@@ -9,6 +9,7 @@
 //   "layers": [{
 //     "name": "sub", "offset": 0, "length": 3,
 //     "source": { "type": "sine", "freq": [[0,90],[1.2,32]] },
+//               // shepard: { "type": "shepard", "low": 40, "octaves": 6, "speed": 0.5 (octaves/s, curve), "wave": "sine"|"saw" }
 //     "filter": { "type": "lp", "cutoff": 800, "q": 0.7, "slope": 24 },   // or a list of filters
 //     "drive": 0.3, "am": { "rate": [[0,2],[4,16]], "depth": 0.5 },
 //     "env": [[0,0],[0.005,1],[1.5,0,-4]], "gain": -3, "pan": 0
@@ -24,7 +25,7 @@ const mix = require("../dsp/mix");
 const { mulberry32, deriveSeed } = require("../dsp/rng");
 const fx = require("../dsp/fx");
 
-const SOURCE_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "noise"];
+const SOURCE_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise"];
 const LAYER_KEYS = new Set(["name", "offset", "length", "source", "filter", "drive", "am", "env", "gain", "pan", "mute", "fx"]);
 
 function renderSource(src, n, rate, seed, where) {
@@ -41,6 +42,12 @@ function renderSource(src, n, rate, seed, where) {
       return osc.supersaw(f("freq", 110), rate, { voices: src.voices, detune: src.detune, spread: src.spread }, rand);
     case "fm": return osc.fm(f("freq", 110), f("ratio", 2, false), f("index", 2, false), rate);
     case "metallic": return osc.metallic(f("freq", 540), rate, rand);
+    case "shepard": {
+      if (src.wave !== undefined && !["sine", "saw"].includes(src.wave)) throw new Error(`${where}.source.wave: "sine" or "saw"`);
+      const low = src.low !== undefined ? +src.low : 40;
+      if (!(low >= 10 && low <= 2000)) throw new Error(`${where}.source.low: between 10 and 2000 Hz`);
+      return osc.shepard(n, rate, { low, octaves: src.octaves, wave: src.wave }, f("speed", 0.5, false), rand);
+    }
     case "noise":
       return noise(n, src.color, src.stereo !== false, deriveSeed(seed, 2), deriveSeed(seed, 3));
     default:

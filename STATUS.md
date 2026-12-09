@@ -1,18 +1,41 @@
 # Status
 
-## START HERE (update 2026-12-09, end of fourth session)
+## START HERE (update 2026-12-09, end of fifth session)
 
-**Milestones 1-3 built and committed locally (not pushed).** Rudy is using the UI and asking for features.
-NEXT, in this order (Rudy asked "layer options" and "cinematic is just sonic and noise... what else do we need?";
-Rudy CONFIRMED this order 2026-12-09):
-1. **Layer controls in the UI**: per cinematic layer: mute/solo, gain, pan, filter cutoff (maybe source type).
-   Approach: server returns the built recipe (already in info.recipe); page sends layer overrides
-   (`layerEdits: {name: {mute, gain, pan, cutoff}}`) and server applies them after cinematic.build, so export
-   and sidecar stay exact. Add to URL hash or not (decide).
-2. **New cinematic presets** (PLAN.md list): impact_hit, braam, whoosh, cymbal_crash, reverse_cymbal, downlifter,
-   riser_synth, riser_shepard, tension_drone, glitch_stutter. Give riser_noise's own reverb a "tail".
-3. Sample layer (`"source": {"type": "sample", "file": ...}`), then `layer`/`chain` commands, `analyze`.
-Also pending: Rudy's verdict on test sounds in `test-platformer/audio/cinematic/`.
+**Milestone 3a (layer controls) and the 3b preset set are built and committed locally (not pushed).**
+Rudy said "continue and don't stop till you're done, I will test once": he has NOT heard any of this yet.
+NEXT:
+1. **Rudy tests**: `node sfx-cli/sfx.js ui`, try each new cinematic preset and the Layers panel. Test takes
+   (2 seeds each) are in `test-platformer/audio/cinematic/` (`impact_hit_1.wav` ... `glitch_stutter_2.wav`,
+   `riser_noise_tail_1.wav`). Tune presets from his verdicts (Claude can't hear: all tuning so far is by
+   stats, band energy and loudness-over-time shapes).
+2. Then (PLAN.md 3b rest): sample layer (`"source": {"type": "sample", "file": ...}`), `layer`/`chain` commands, `analyze`.
+3. Milestone 4: update the `sfx` skill with the cinematic engine and recipe writing.
+Still pending: Rudy's verdict on the older test sounds in `test-platformer/audio/cinematic/`.
+
+### Fifth session (all tested: Node checks + Playwright in Chromium, no page errors)
+- **Layers panel** (cinematic only, under Sound): one row per recipe layer with name + source type, M (mute),
+  S (solo; any solo mutes the others), Gain (-24..+12 dB, added), Pan (added), Tone (semitones on that layer's
+  filter cutoffs, only for filtered layers), Pitch (semitones on its oscillator, not for noise). Column headers,
+  compact rows, "Reset layers". Edits stay when changing seed (same layer names), reset on preset change,
+  live in history snapshots (history label shows "· layers"). NOT in the URL hash (decided: length/intensity/pitch
+  aren't either).
+- Server: request field `layers: {name: {mute, solo, gain, pan, tone, pitch}}` -> `cinematic.applyLayerEdits`
+  after build (after global pitch), before added effects. Exported recipe holds the edited layers (muted ones keep
+  `"mute": true`), re-render verified byte-identical. All layers muted -> clear error in the notes line.
+- Knob fix: signed knobs draw their arc from 0, not from the middle (matters for Gain -24..+12).
+- Layout fixes (older bugs): a full History strip made the page wider than the window (Effects cut off);
+  below 1150 px wide the Sound/Layers panels were clipped. Now the page scrolls at narrow widths.
+- **10 new cinematic presets** in `recipes/cinematic.js`: impact_hit, braam, whoosh, cymbal_crash, reverse_cymbal
+  (crash + reverb, master `reverse`), downlifter, riser_synth, riser_shepard, tension_drone, glitch_stutter.
+  Each: 3-6 named layers, intensity and length aware, times clamped so length 0.5..20 s works.
+  Checked 11 cases each (5 seeds, length 0.5 and 20, intensity 0/1, pitch +-12): no errors, NaN, clipping or DC.
+- New source type `shepard` (dsp/osc.js + engines/layer.js): octave-spaced voices with raised-cosine loudness,
+  `speed` in octaves/s (curve, negative = falling), `wave` sine|saw, `low`, `octaves`. Global/layer pitch moves `low`.
+- riser_noise now has `tail: 2` so its own reverb rings out (old riser recipes without tail render unchanged).
+- Verified unchanged: sub_boom (3 seeds, also with pitch -5) and retro coin are byte-identical to before.
+
+## Fourth session (2026-12-09)
 
 ### Added late this session (all in UI, tested in browser with Playwright, no errors)
 - Fade in / Fade out knobs (Sound panel, both engines) -> "fade in X, fade out X" appended after effect cards

@@ -1,6 +1,6 @@
 # Plan: cinematic sound engine for sfx-cli
 
-Status: milestones 1-3 done (2026-12-09). Next: 3b (more cinematic presets, layer/chain, analyze). Written 2026-12-09.
+Status: milestones 1-3, 3a and the 3b presets done (2026-12-09). Next: Rudy tests; then sample layer, layer/chain, analyze. Written 2026-12-09.
 
 ## Goal
 
@@ -117,8 +117,8 @@ Each preset randomizes within musical ranges by seed, like jsfxr presets do.
 2. FX chain (reverb, delay, distortion, compressor, limiter, EQ, reverse, fade) + `--fx` + `fx` command.
 3. UI (section above): `sfx ui`, presets + seeds + knobs + effects + waveform/spectrum + export. DONE: renders on the
    local server instead of in the page (same result, no bundling), hand-made knobs, audio/ui not used.
-3a. UI layer controls (mute/solo, gain, pan, cutoff per cinematic layer), see STATUS.md.
-3b. Cinematic presets (list above), `layer` and `chain` commands, `analyze`.
+3a. UI layer controls (mute/solo, gain, pan, tone, pitch per cinematic layer). DONE.
+3b. Cinematic presets (list above; DONE except transition_swell), `layer` and `chain` commands, `analyze`.
 4. Update the `sfx` skill (`~/.claude/skills/sfx/SKILL.md`) with the cinematic engine and recipe-writing guidance.
 5. Open-source packaging: depend on `jsfxr` from npm (not `../jsfxr`), README for strangers, MIT for our
    code with credit to jsfxr (Unlicense) and sfxr (DrPetter), example sounds, a generic version of the

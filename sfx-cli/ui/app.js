@@ -81,7 +81,7 @@ const niceName = (s) => RETRO_NICE[s] || s.replace(/_/g, " ").replace(/^\w/, (c)
 
 // ---------- state ----------
 let META = null;
-const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, pitch: 0, reverse: false, fadeIn: 0, fadeOut: 0, params: null, fx: [] };
+const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, pitch: 0, reverse: false, fadeIn: 0, fadeOut: 0, params: null, fx: [], layers: {} };
 let current = null;      // { buffer, info, wavB64, snapshot }
 const history = [];      // [{ snapshot, buffer, info, wavB64, at }]
 let actx = null, source = null, playStart = 0, rafId = 0;
@@ -121,7 +121,10 @@ async function api(path, body) {
 
 function requestBody() {
   const b = { engine: state.engine, preset: state.preset, seed: state.seed, fx: fxChain() };
-  if (state.engine === "cinematic") { b.length = state.length; b.intensity = state.intensity; b.pitch = state.pitch; }
+  if (state.engine === "cinematic") {
+    b.length = state.length; b.intensity = state.intensity; b.pitch = state.pitch;
+    if (layersEdited()) b.layers = state.layers;
+  }
   else if (state.params) b.params = state.params;
   return b;
 }
@@ -394,7 +397,7 @@ function showSound() {
   if (a.href) URL.revokeObjectURL(a.href);
   a.href = URL.createObjectURL(blob);
   a.download = `${state.preset}_${state.seed}.wav`;
-  drawWave(); drawSpectrum(); drawHistory();
+  drawWave(); drawSpectrum(); drawHistory(); buildLayers();
 }
 
 // ---------- history ----------
@@ -418,7 +421,8 @@ function drawHistory() {
   history.forEach((h) => {
     const card = el("div", "hist" + (h === current ? " on" : ""));
     const c = el("canvas");
-    card.append(c, el("div", null, `${niceName(h.snapshot.preset)} · ${h.snapshot.seed}${h.snapshot.reverse ? " · rev" : ""}`));
+    const edited = h.snapshot.layers && Object.values(h.snapshot.layers).some(isEdited);
+    card.append(c, el("div", null, `${niceName(h.snapshot.preset)} · ${h.snapshot.seed}${h.snapshot.reverse ? " · rev" : ""}${edited ? " · layers" : ""}`));
     card.title = h.snapshot.fx.filter((f) => f.on).map(fxText).join(", ") || "no effects";
     card.onclick = () => restore(h);
     list.append(card);
@@ -463,7 +467,7 @@ function makeKnob({ label, min, max, value, def, log, step, unit = "", signed, s
   let t = toNorm(value);
   const show = () => {
     const v = fromNorm(t);
-    const zero = signed ? 0.5 : 0, a = A0 + SWEEP * t, az = A0 + SWEEP * zero;
+    const zero = signed ? clamp(toNorm(0), 0, 1) : 0, a = A0 + SWEEP * t, az = A0 + SWEEP * zero;
     const [s, e] = a < az ? [a, az] : [az, a];
     fill.setAttribute("d", e - s < 0.5 ? "" : arc(s, e));
     tick.setAttribute("transform", `rotate(${a + 90} 26 26)`);
@@ -538,6 +542,80 @@ function buildRetroKnobs() {
   seg.replaceWith(Object.assign(makeSeg(WAVE_NAMES, WAVE_NAMES[state.params.wave_type] || "square", (w) => {
     state.params = { ...state.params, wave_type: WAVE_NAMES.indexOf(w) }; scheduleRender({ delay: 0, play: true });
   }, true), { id: "wave-type" }));
+}
+
+// ---------- layers (cinematic) ----------
+// Each layer of the built recipe gets a row: mute, solo, gain, pan, tone (filter cutoffs) and
+// pitch (oscillator). The server applies these to the recipe, so exports keep them exactly.
+let layersKey = "";
+const isEdited = (e) => e && (e.mute || e.solo || e.gain || e.pan || e.tone || e.pitch);
+const layersEdited = () => Object.values(state.layers).some(isEdited);
+
+function sourceLabel(src) {
+  if (!src) return "";
+  if (src.type === "noise") return `${src.color || "white"} noise`;
+  if (src.type === "shepard") return `shepard ${src.wave || "sine"}`;
+  return src.type;
+}
+
+function buildLayers() {
+  const panel = $("layers-panel"), recipe = current && current.info.recipe;
+  panel.hidden = state.engine !== "cinematic" || !recipe;
+  if (panel.hidden) return;
+  const layers = recipe.layers.map((l, i) => ({ name: l.name || `layer ${i + 1}`, src: l.source, filter: !!l.filter,
+    osc: !!l.source && (l.source.freq !== undefined || l.source.type === "shepard") }));
+  const key = state.preset + "|" + layers.map((l) => l.name).join(",");
+  if (key !== layersKey) {
+    layersKey = key;
+    const list = $("layers");
+    list.innerHTML = "";
+    const head = el("div", "layer layer-head");
+    head.append(el("span"), el("span"), el("span"), ...["Gain", "Pan", "Tone", "Pitch"].map((t) => el("span", null, t)));
+    list.append(head);
+    for (const l of layers) list.append(layerRow(l));
+  }
+  updateLayerRows();
+}
+
+function layerRow(l) {
+  const e = () => (state.layers[l.name] = state.layers[l.name] || {});
+  const row = el("div", "layer");
+  row.dataset.name = l.name;
+  const name = el("div", "layer-name");
+  name.append(el("b", null, l.name), el("small", null, sourceLabel(l.src)));
+  const toggle = (txt, k, title) => {
+    const b = el("button", "ms " + k, txt);
+    b.title = title;
+    b.onclick = () => { e()[k] = !e()[k]; updateLayerRows(); scheduleRender({ delay: 0, play: true }); };
+    return b;
+  };
+  row.append(name, toggle("M", "mute", "Mute this layer"), toggle("S", "solo", "Solo: hear only soloed layers"));
+  const knob = (k, opts) => makeKnob({ ...opts, value: (state.layers[l.name] || {})[k] || 0, def: 0, small: true,
+    onInput: (v) => { e()[k] = v; updateLayerRows(); scheduleRender({ delay: 220, transient: true }); },
+    onCommit: () => scheduleRender({ play: true }) });
+  row.append(knob("gain", { label: "Gain", min: -24, max: 12, step: 0.5, unit: "dB", signed: true }));
+  row.append(knob("pan", { label: "Pan", min: -1, max: 1, step: 0.01, signed: true }));
+  row.append(l.filter ? knob("tone", { label: "Tone", min: -24, max: 24, step: 0.5, unit: "st", signed: true }) : el("div", "knob-gap"));
+  row.append(l.osc ? knob("pitch", { label: "Pitch", min: -24, max: 24, step: 1, unit: "st", signed: true }) : el("div", "knob-gap"));
+  return row;
+}
+
+function updateLayerRows() {
+  const solo = Object.values(state.layers).some((e) => e && e.solo);
+  document.querySelectorAll("#layers .layer[data-name]").forEach((row) => {
+    const e = state.layers[row.dataset.name] || {};
+    row.querySelector(".ms.mute").classList.toggle("on", !!e.mute);
+    row.querySelector(".ms.solo").classList.toggle("on", !!e.solo);
+    row.classList.toggle("silent", !!e.mute || (solo && !e.solo));
+  });
+  $("layers-reset").disabled = !layersEdited();
+}
+
+function resetLayers() {
+  state.layers = {};
+  layersKey = "";
+  buildLayers();
+  scheduleRender({ delay: 0, play: true });
 }
 
 // ---------- effects ----------
@@ -627,6 +705,7 @@ function selectPreset(engine, name, { seed } = {}) {
   state.seed = seed !== undefined ? seed : state.seed;
   state.params = null;
   state.pitch = 0;
+  state.layers = {};
   if (engine === "cinematic") state.length = META.cinematic.find((c) => c.name === name).length;
   syncAll();
   scheduleRender({ delay: 0, play: true });
@@ -642,6 +721,8 @@ function syncAll() {
   $("reverse").classList.toggle("on", state.reverse);
   $("reverse").setAttribute("aria-pressed", state.reverse);
   $("sound-knobs").dataset.preset = "";
+  layersKey = "";
+  if (state.engine !== "cinematic") $("layers-panel").hidden = true;
   buildSoundControls();
   buildFx();
 }
@@ -686,6 +767,7 @@ async function init() {
   $("mutate").onclick = () => { stop(); playAfter = true; doRender({ mutate: true, mutateSeed: Math.floor(Math.random() * 1e9) }); };
   $("export").onclick = exportNow;
   $("clear-history").onclick = clearHistory;
+  $("layers-reset").onclick = resetLayers;
   const about = $("about-menu");
   $("about-btn").onclick = (e) => { e.stopPropagation(); about.hidden = !about.hidden; $("about-btn").setAttribute("aria-expanded", !about.hidden); };
   document.addEventListener("click", (e) => { if (!about.contains(e.target)) { about.hidden = true; $("about-btn").setAttribute("aria-expanded", "false"); } });

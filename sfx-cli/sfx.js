@@ -168,7 +168,7 @@ function main() {
   if (cmd === "presets") {
     console.log("retro:\n  " + PRESETS.join("\n  "));
     console.log("cinematic:");
-    for (const [k, v] of Object.entries(cinematic.PRESETS)) console.log("  " + k.padEnd(14) + v.describe);
+    for (const [k, v] of Object.entries(cinematic.PRESETS)) console.log("  " + k.padEnd(16) + v.describe);
     return;
   }
   if (cmd === "params") {
