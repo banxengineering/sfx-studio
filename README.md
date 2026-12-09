@@ -18,6 +18,19 @@ node sfx-cli/sfx.js params      # every parameter and what it does
 node sfx-cli/sfx.js help
 ```
 
+## Sound designer page
+
+```
+node sfx-cli/sfx.js ui                      # opens http://127.0.0.1:5177/ in your browser
+node sfx-cli/sfx.js ui --out "D:/MyGame/audio/sfx" --port 5200 --no-open
+```
+
+Pick a preset, roll seeds (`N`, arrow keys), turn knobs, stack effects, and press `Space` to play.
+Export (`E`) writes the WAV plus its sidecar into the folder shown, never overwriting. Rendering
+runs on the local server with the same code as the CLI, so `sfx render` on an exported sidecar
+rebuilds the identical file. The address bar holds preset, seed and effects (`#sub_boom/7/reverb hall wet=0.3`),
+so a sound can be bookmarked. The server only answers on 127.0.0.1.
+
 To type plain `sfx` from anywhere, run `npm link` once inside `sfx-cli/`.
 
 ## What you get per sound

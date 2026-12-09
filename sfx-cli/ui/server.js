@@ -1,0 +1,167 @@
+"use strict";
+// Local UI server for sfx: "sfx ui". Plain Node http, no dependencies.
+// Sounds render here with the same engine code as the CLI, so a sound made in
+// the page and exported is byte-identical to what "sfx render" makes from its
+// sidecar. The page only draws, plays and sends settings.
+
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { spawn } = require("child_process");
+const retro = require("../engines/retro");
+const layerEngine = require("../engines/layer");
+const cinematic = require("../recipes/cinematic");
+const mixdsp = require("../dsp/mix");
+const wav = require("../dsp/wav");
+const fxdsp = require("../dsp/fx");
+const cli = require("../sfx");
+
+const STATIC = { "/": "index.html", "/app.js": "app.js", "/style.css": "style.css" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
+const MAX_BODY = 1 << 20;
+
+// The knobs the page shows for retro sounds (a short, useful subset of jsfxr's params).
+const RETRO_KNOBS = ["p_base_freq", "p_freq_ramp", "p_env_attack", "p_env_sustain", "p_env_punch",
+  "p_env_decay", "p_lpf_freq", "p_hpf_freq", "p_vib_strength", "p_duty", "p_repeat_speed", "sound_vol"];
+
+function meta() {
+  return {
+    retro: retro.PRESETS,
+    cinematic: Object.entries(cinematic.PRESETS).map(([name, p]) => ({ name, describe: p.describe, length: p.length })),
+    effects: Object.fromEntries(Object.entries(fxdsp.EFFECTS).map(([k, v]) => [k, v.usage])),
+    retroKnobs: RETRO_KNOBS.map((k) => ({ key: k, help: retro.PARAM_HELP[k], signed: retro.SIGNED.has(k) })),
+    exportDir: defaultExportDir,
+  };
+}
+
+function seedOf(s) {
+  const n = parseInt(s, 10);
+  return Number.isFinite(n) && n >= 0 ? n : 1;
+}
+
+// Turn a page request into retro params or a cinematic recipe.
+function retroParams(req) {
+  let p;
+  if (req.params) p = retro.fromJSON(req.params);
+  else {
+    const preset = retro.resolvePreset(req.preset);
+    if (!preset) throw new Error(`unknown retro preset "${req.preset}"`);
+    p = retro.presetParams(preset, seedOf(req.seed));
+  }
+  if (req.mutate) retro.mutateParams(p, seedOf(req.mutateSeed), 1);
+  return p;
+}
+
+function cinematicRecipe(req) {
+  const recipe = cinematic.build(String(req.preset), seedOf(req.seed), { length: req.length, intensity: req.intensity });
+  if (!recipe) throw new Error(`unknown cinematic preset "${req.preset}"`);
+  if (req.fx) layerEngine.addMasterFx(recipe, req.fx);
+  return recipe;
+}
+
+function render(req) {
+  if (req.engine === "retro") {
+    const p = retroParams(req);
+    const r = retro.renderSound(p, seedOf(req.seed), { fx: req.fx || undefined });
+    const L = r.channels[0], R = r.channels[1] || L;
+    return { wav: r.buf.toString("base64"),
+      info: { engine: "retro", seed: seedOf(req.seed), ...mixdsp.stats(L, R, r.rate), rate: r.rate,
+        clipped: r.clipped, notes: r.notes, url: r.url, params: r.params } };
+  }
+  if (req.engine === "cinematic") {
+    const recipe = cinematicRecipe(req);
+    const out = layerEngine.renderRecipe(recipe);
+    const { buf, clipped } = wav.encode([out.L, out.R], out.rate, out.bits);
+    return { wav: buf.toString("base64"),
+      info: { engine: "cinematic", seed: recipe.seed, ...mixdsp.stats(out.L, out.R, out.rate), rate: out.rate,
+        clipped, notes: out.notes, recipe } };
+  }
+  throw new Error(`unknown engine "${req.engine}"`);
+}
+
+function safeName(s) {
+  const n = String(s || "").trim().replace(/\.wav$/i, "").replace(/[^\w\-. ]+/g, "_").replace(/^[. ]+|[. ]+$/g, "");
+  return n || "sound";
+}
+
+// Write WAV + sidecar with the CLI's own writers. Never overwrites: adds _2, _3 ...
+function exportSound(req) {
+  const dir = path.resolve(String(req.folder || defaultExportDir));
+  const base = safeName(req.name);
+  let out = path.join(dir, base + ".wav");
+  for (let i = 2; fs.existsSync(out); i++) out = path.join(dir, `${base}_${i}.wav`);
+  if (req.engine === "retro") {
+    const p = retroParams(req);
+    return cli.writeSound(p, seedOf(req.seed), out, { preset: req.preset }, { fx: req.fx || undefined });
+  }
+  if (req.engine === "cinematic") {
+    return cli.writeCinematic(cinematicRecipe(req), out, { preset: req.preset }, {});
+  }
+  throw new Error(`unknown engine "${req.engine}"`);
+}
+
+function send(res, code, body, type = "application/json; charset=utf-8") {
+  res.writeHead(code, { "Content-Type": type, "Cache-Control": "no-store" });
+  res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > MAX_BODY) { reject(new Error("request too large")); req.destroy(); } else chunks.push(c);
+    });
+    req.on("end", () => {
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}")); } catch (e) { reject(new Error("bad JSON")); }
+    });
+    req.on("error", reject);
+  });
+}
+
+let defaultExportDir = path.resolve("sfx-exports");
+
+function start({ port = 5177, open = true, exportDir } = {}) {
+  if (exportDir) defaultExportDir = path.resolve(exportDir);
+  const server = http.createServer(async (req, res) => {
+    // Only answer requests addressed to this machine (blocks DNS-rebinding pages).
+    const host = String(req.headers.host || "").replace(/:\d+$/, "");
+    if (host !== "127.0.0.1" && host !== "localhost") return send(res, 403, { error: "forbidden host" });
+    const url = req.url.split("?")[0];
+    try {
+      if (req.method === "GET" && STATIC[url]) {
+        const file = path.join(__dirname, STATIC[url]);
+        return send(res, 200, fs.readFileSync(file), TYPES[path.extname(file)]);
+      }
+      if (req.method === "GET" && url === "/api/meta") return send(res, 200, meta());
+      if (req.method === "POST" && url === "/api/render") return send(res, 200, render(await readJson(req)));
+      if (req.method === "POST" && url === "/api/export") return send(res, 200, exportSound(await readJson(req)));
+      send(res, 404, { error: "not found" });
+    } catch (e) {
+      send(res, 400, { error: e.message });
+    }
+  });
+  const listen = (p, tries) => {
+    server.once("error", (e) => {
+      if (e.code === "EADDRINUSE" && tries > 0) listen(p + 1, tries - 1);
+      else { console.error("sfx ui: " + e.message); process.exit(1); }
+    });
+    server.listen(p, "127.0.0.1", () => {
+      const url = `http://127.0.0.1:${p}/`;
+      console.log(`sfx ui running at ${url}  (exports go to ${defaultExportDir})`);
+      console.log("Press Ctrl+C to stop.");
+      if (open) openBrowser(url);
+    });
+  };
+  listen(port, 10);
+  return server;
+}
+
+function openBrowser(url) {
+  const cmd = process.platform === "win32" ? ["cmd", ["/c", "start", "", url]]
+    : process.platform === "darwin" ? ["open", [url]] : ["xdg-open", [url]];
+  try { spawn(cmd[0], cmd[1], { stdio: "ignore", detached: true }).unref(); } catch (_) { /* print-only fallback */ }
+}
+
+module.exports = { start, render, exportSound };

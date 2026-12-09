@@ -1,12 +1,26 @@
 # Status
 
-## START HERE (update 2026-12-09, third session)
+## START HERE (update 2026-12-09, fourth session)
 
-**Milestones 1 and 2 are built and committed locally (not pushed).** Next: the simple UI, see PLAN.md
-"UI" section (Rudy: "keep it simple but I want our UI to look better than the original" = the sfxr.me/jsfxr page).
-First step: check audio/ui's license and its vanilla headless package; then build `sfx ui`. After the UI:
-more cinematic presets, `layer`/`chain`, `analyze`. Still waiting on Rudy's verdict on the test sounds in
-`test-platformer/audio/cinematic/` (sub booms, risers, riser_noise_hot, retro_boom_big_fx, retro_powerup_fx).
+**Milestones 1, 2 and 3 (UI) are built and committed locally (not pushed).** Next: milestone 3b (more cinematic
+presets, `layer`/`chain` commands, `analyze`). Waiting on Rudy: his verdict on the UI (screenshots were taken,
+he has not used it yet) and on the test sounds in `test-platformer/audio/cinematic/`.
+
+### Milestone 3: UI (built)
+- `node sfx-cli/sfx.js ui [--port 5177] [--out folder] [--no-open]`: `sfx-cli/ui/server.js` (Node http, no deps,
+  127.0.0.1 only, Host header checked) + `ui/index.html`, `style.css`, `app.js` (no framework, no build).
+- Rendering happens on the server with the CLI's code; the page draws, plays (Web Audio), builds fx chains.
+  Export calls the CLI's own `writeSound`/`writeCinematic`; verified byte-identical with `sfx render` on the sidecar
+  for both engines. Names are sanitized, files never overwritten (_2, _3).
+- Page: preset list, seed box + New seed, waveform (stereo lanes when width > 0.05, click to play from a point),
+  average spectrum + sub/low/mid/high energy shares, stats chips, notes, knobs (cinematic: length, intensity;
+  retro: 12 jsfxr params + wave type + Mutate), effect cards (15 effects, bypass, reorder, remove), export panel,
+  history strip (12; a knob drag counts as one entry), URL hash `#preset/seed/fx chain`. Keys: Space, N, arrows, E.
+- Refactor: retro logic moved from sfx.js to `engines/retro.js`; `addMasterFx` into `engines/layer.js`; sfx.js
+  errors throw `CliError` and it exports its writers. Verified CLI output byte-identical before/after (6 cases).
+- Decided against audio/ui (license unchecked, not needed): hand-made SVG knob + canvas drawing.
+- Tested with a Playwright script (scratch only, not in repo): knob drag, seeds, add/bypass fx, mutate, wave type,
+  export, history restore, play; no console errors. Audio playback itself not heard by Claude.
 
 ### Milestone 2 (built)
 - `sfx-cli/dsp/fx.js`: reverb (Freeverb, room/hall/plate/huge, lowcut/highcut/predelay), delay (pingpong, tone),

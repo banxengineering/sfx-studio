@@ -1,0 +1,676 @@
+"use strict";
+// sfx studio page. Rendering happens on the local server (same code as the CLI);
+// this file holds the state, draws, plays and builds effect chains.
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+// ---------- effect specs (what the cards show) ----------
+// Each param: k (key), pos (positional in the chain text), min/max/def, log, step, unit, choices, flag.
+const FX_SPECS = {
+  reverb: { label: "Reverb", hint: "room, hall, plate or huge space", params: [
+    { k: "type", pos: true, choices: ["room", "hall", "plate", "huge"], def: "hall" },
+    { k: "wet", min: 0, max: 1, def: 0.3 },
+    { k: "size", min: 0, max: 1, def: 0.84 },
+    { k: "damp", min: 0, max: 1, def: 0.3 },
+    { k: "predelay", label: "pre", min: 0, max: 200, def: 20, unit: "ms", step: 1 },
+    { k: "lowcut", label: "low cut", min: 20, max: 1000, def: 120, log: true, unit: "Hz" }] },
+  delay: { label: "Delay", hint: "echoes, optional ping-pong", params: [
+    { k: "ms", pos: true, label: "time", min: 20, max: 1500, def: 280, log: true, unit: "ms", step: 1 },
+    { k: "fb", label: "feedback", min: 0, max: 0.95, def: 0.35 },
+    { k: "wet", min: 0, max: 1, def: 0.3 },
+    { k: "tone", min: 500, max: 16000, def: 5000, log: true, unit: "Hz" },
+    { k: "pingpong", flag: true, def: true, label: "ping-pong" }] },
+  distort: { label: "Distortion", hint: "warm drive to hard grit", params: [
+    { k: "amount", pos: true, min: 0, max: 1, def: 0.4 },
+    { k: "type", choices: ["tanh", "hard", "fold"], def: "tanh" },
+    { k: "mix", min: 0, max: 1, def: 1 }] },
+  chorus: { label: "Chorus", hint: "wide, shimmering doubling", params: [
+    { k: "mix", pos: true, min: 0, max: 1, def: 0.5 },
+    { k: "rate", min: 0.05, max: 5, def: 0.8, log: true, unit: "Hz" },
+    { k: "depth", min: 0.5, max: 10, def: 3, unit: "ms" }] },
+  crush: { label: "Bitcrush", hint: "lo-fi bits and sample-hold", params: [
+    { k: "bits", pos: true, min: 2, max: 16, def: 8, step: 1 },
+    { k: "down", label: "downsample", min: 1, max: 16, def: 1, step: 1 }] },
+  eq: { label: "EQ band", hint: "shelf, peak or cut", params: [
+    { k: "band", pos: true, choices: ["low_shelf", "peak", "high_shelf", "lowcut", "highcut"], def: "low_shelf" },
+    { k: "freq", pos: true, min: 20, max: 20000, def: 100, log: true, unit: "Hz" },
+    { k: "gain", pos: true, min: -18, max: 18, def: 3, unit: "dB" }] },
+  lowpass: { label: "Low-pass", hint: "darker, muffled", params: [
+    { k: "freq", pos: true, min: 40, max: 20000, def: 4000, log: true, unit: "Hz" },
+    { k: "q", min: 0.5, max: 10, def: 0.707, log: true }] },
+  highpass: { label: "High-pass", hint: "thinner, removes lows", params: [
+    { k: "freq", pos: true, min: 20, max: 8000, def: 200, log: true, unit: "Hz" },
+    { k: "q", min: 0.5, max: 10, def: 0.707, log: true }] },
+  compress: { label: "Compressor", hint: "evens out level, adds punch", params: [
+    { k: "threshold", label: "thresh", pos: true, min: -40, max: 0, def: -18, unit: "dB" },
+    { k: "ratio", pos: true, min: 1, max: 20, def: 4, log: true },
+    { k: "attack", min: 0.1, max: 100, def: 10, log: true, unit: "ms" },
+    { k: "release", min: 10, max: 1000, def: 120, log: true, unit: "ms", step: 1 }] },
+  pitch: { label: "Pitch", hint: "tape-style up or down", params: [
+    { k: "semitones", label: "semis", pos: true, min: -24, max: 24, def: -5, step: 0.5, unit: "st" }] },
+  width: { label: "Stereo width", hint: "mono to extra wide", params: [
+    { k: "amount", pos: true, min: 0, max: 2, def: 1.5 }] },
+  fade: { label: "Fade", hint: "fade in or out", params: [
+    { k: "dir", pos: true, choices: ["in", "out"], def: "out" },
+    { k: "seconds", pos: true, label: "time", min: 0.01, max: 5, def: 0.3, log: true, unit: "s" }] },
+  reverse: { label: "Reverse", hint: "play it backwards", params: [] },
+  gain: { label: "Gain", hint: "louder or quieter", params: [
+    { k: "db", pos: true, label: "gain", min: -24, max: 24, def: 0, unit: "dB" }] },
+  limit: { label: "Limiter", hint: "catches peaks", params: [
+    { k: "ceiling", pos: true, min: -12, max: 0, def: -1, unit: "dB" }] },
+};
+
+const RETRO_LABELS = {
+  p_base_freq: "Pitch", p_freq_ramp: "Slide", p_env_attack: "Attack", p_env_sustain: "Sustain",
+  p_env_punch: "Punch", p_env_decay: "Decay", p_lpf_freq: "Low-pass", p_hpf_freq: "High-pass",
+  p_vib_strength: "Vibrato", p_duty: "Duty", p_repeat_speed: "Repeat", sound_vol: "Volume",
+};
+const RETRO_NICE = { pickupCoin: "Coin", laserShoot: "Laser", explosion: "Explosion", powerUp: "Power-up",
+  hitHurt: "Hit / hurt", jump: "Jump", blipSelect: "Blip / select", synth: "Synth", tone: "Tone", click: "Click", random: "Random" };
+const WAVE_NAMES = ["square", "saw", "sine", "noise"];
+const niceName = (s) => RETRO_NICE[s] || s.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+// ---------- state ----------
+let META = null;
+const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, params: null, fx: [] };
+let current = null;      // { buffer, info, wavB64, snapshot }
+const history = [];      // [{ snapshot, buffer, info, wavB64, at }]
+let actx = null, source = null, playStart = 0, rafId = 0;
+let renderSeq = 0, renderTimer = 0, playAfter = false, nextTransient = false;
+
+const snapshot = () => JSON.parse(JSON.stringify(state));
+const fxChain = () => state.fx.filter((f) => f.on).map(fxText).join(", ");
+
+function fmtNum(v, step) {
+  if (step >= 1) return String(Math.round(v));
+  const a = Math.abs(v);
+  return String(+v.toFixed(a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3));
+}
+
+function fxText(f) {
+  const spec = FX_SPECS[f.type];
+  const parts = [f.type];
+  for (const p of spec.params) {
+    const v = f.values[p.k];
+    if (p.flag) { if (v) parts.push(p.k); continue; }
+    const s = p.choices ? v : fmtNum(v, p.step || 0);
+    parts.push(p.pos ? s : `${p.k}=${s}`);
+  }
+  return parts.join(" ");
+}
+
+// ---------- server ----------
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function requestBody() {
+  const b = { engine: state.engine, preset: state.preset, seed: state.seed, fx: fxChain() };
+  if (state.engine === "cinematic") { b.length = state.length; b.intensity = state.intensity; }
+  else if (state.params) b.params = state.params;
+  return b;
+}
+
+// transient: a knob is still moving; its render replaces the newest history entry instead of adding one.
+function scheduleRender({ delay = 120, play = false, transient = false } = {}) {
+  if (play) playAfter = true;
+  nextTransient = transient;
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(doRender, delay);
+}
+
+async function doRender(extra = {}) {
+  const seq = ++renderSeq, transient = nextTransient;
+  nextTransient = false;
+  $("busy").classList.add("on");
+  try {
+    const data = await api("/api/render", { ...requestBody(), ...extra });
+    if (seq !== renderSeq) return;
+    const buffer = wavToBuffer(Uint8Array.from(atob(data.wav), (c) => c.charCodeAt(0)));
+    if (state.engine === "retro") state.params = data.info.params;
+    current = { buffer, info: data.info, wavB64: data.wav, snapshot: snapshot(), transient };
+    pushHistory(current);
+    showSound();
+    if (state.engine === "retro") buildRetroKnobs();
+    if (playAfter && $("autoplay").checked) play();
+    playAfter = false;
+  } catch (e) {
+    if (seq !== renderSeq) return;
+    $("notes").innerHTML = "";
+    $("notes").append(el("div", null, e.message));
+  } finally {
+    if (seq === renderSeq) $("busy").classList.remove("on");
+  }
+}
+
+// ---------- audio ----------
+// Our server writes plain 16/24-bit PCM WAVs; read them straight into an AudioBuffer.
+function wavToBuffer(bytes) {
+  const v = new DataView(bytes.buffer);
+  let off = 12, nch = 1, rate = 44100, bits = 16, start = 0, size = 0;
+  while (off + 8 <= bytes.length) {
+    const id = String.fromCharCode(bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]), len = v.getUint32(off + 4, true);
+    if (id === "fmt ") { nch = v.getUint16(off + 10, true); rate = v.getUint32(off + 12, true); bits = v.getUint16(off + 22, true); }
+    else if (id === "data") { start = off + 8; size = Math.min(len, bytes.length - start); }
+    off += 8 + len + (len & 1);
+  }
+  const bps = bits / 8, n = Math.floor(size / (bps * nch));
+  const buf = new AudioBuffer({ length: Math.max(1, n), numberOfChannels: nch, sampleRate: rate });
+  const chans = Array.from({ length: nch }, (_, c) => buf.getChannelData(c));
+  let p = start;
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < nch; c++) {
+      if (bits === 16) chans[c][i] = v.getInt16(p, true) / 32768;
+      else { let x = bytes[p] | (bytes[p + 1] << 8) | (bytes[p + 2] << 16); if (x & 0x800000) x -= 0x1000000; chans[c][i] = x / 8388608; }
+      p += bps;
+    }
+  }
+  return buf;
+}
+
+function ctx() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === "suspended") actx.resume();
+  return actx;
+}
+
+function stop() {
+  if (source) { source.onended = null; try { source.stop(); } catch (_) {} source = null; }
+  cancelAnimationFrame(rafId);
+  setPlayIcon(false);
+  drawWave();
+}
+
+function play(at = 0) {
+  if (!current) return;
+  stop();
+  const c = ctx();
+  source = c.createBufferSource();
+  source.buffer = current.buffer;
+  source.connect(c.destination);
+  source.onended = () => { source = null; setPlayIcon(false); cancelAnimationFrame(rafId); drawWave(); };
+  playStart = c.currentTime - at;
+  source.start(0, at);
+  setPlayIcon(true);
+  const tick = () => { drawWave((c.currentTime - playStart) / current.buffer.duration); rafId = requestAnimationFrame(tick); };
+  tick();
+}
+
+function setPlayIcon(on) {
+  $("play-icon").innerHTML = on
+    ? '<rect x="6" y="5" width="4.5" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4.5" height="14" rx="1" fill="currentColor"/>'
+    : '<path d="M7 4.5v15l13-7.5z" fill="currentColor"/>';
+}
+
+// ---------- drawing ----------
+function fitCanvas(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { g, w, h };
+}
+
+function columns(data, cols) {
+  const out = new Float32Array(cols * 2), per = data.length / cols;
+  for (let x = 0; x < cols; x++) {
+    let lo = 0, hi = 0;
+    const a = Math.floor(x * per), b = Math.max(a + 1, Math.floor((x + 1) * per));
+    for (let i = a; i < b && i < data.length; i++) { const v = data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    out[x * 2] = lo; out[x * 2 + 1] = hi;
+  }
+  return out;
+}
+
+let waveCache = null;
+function drawWave(progress = -1) {
+  const { g, w, h } = fitCanvas($("wave"));
+  g.clearRect(0, 0, w, h);
+  if (!current) return;
+  const buf = current.buffer, stereo = buf.numberOfChannels > 1 && current.info.width > 0.05;
+  const key = `${w}x${h}|${renderSeq}|${stereo}|${history.indexOf(current)}`;
+  if (!waveCache || waveCache.key !== key || waveCache.buf !== buf) {
+    const chans = stereo ? [buf.getChannelData(0), buf.getChannelData(1)] : [buf.getChannelData(0)];
+    waveCache = { key, buf, cols: chans.map((d) => columns(d, Math.floor(w))) };
+  }
+  const lanes = waveCache.cols.length, laneH = h / lanes;
+  const dur = buf.duration;
+  // time grid
+  g.strokeStyle = "#1d2229"; g.fillStyle = "#4d5560"; g.font = "10px ui-monospace, Consolas, monospace"; g.lineWidth = 1;
+  const stepT = dur > 6 ? 1 : dur > 2.5 ? 0.5 : dur > 0.8 ? 0.25 : 0.05;
+  for (let t = stepT; t < dur; t += stepT) {
+    const x = Math.round((t / dur) * w) + 0.5;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+    g.fillText(`${+t.toFixed(2)}s`, x + 4, 12);
+  }
+  waveCache.cols.forEach((cols, ci) => {
+    const mid = laneH * ci + laneH / 2, amp = laneH / 2 - 6;
+    g.strokeStyle = "#232931"; g.beginPath(); g.moveTo(0, mid + 0.5); g.lineTo(w, mid + 0.5); g.stroke();
+    const n = cols.length / 2;
+    const px = progress >= 0 ? progress * w : -1;
+    for (const pass of [0, 1]) {
+      g.beginPath();
+      for (let x = 0; x < n; x++) g.lineTo(x, mid - cols[x * 2 + 1] * amp);
+      for (let x = n - 1; x >= 0; x--) g.lineTo(x, mid - cols[x * 2] * amp);
+      g.closePath();
+      g.save();
+      if (pass === 0) {
+        const grad = g.createLinearGradient(0, mid - amp, 0, mid + amp);
+        grad.addColorStop(0, "#ffcb7a"); grad.addColorStop(0.5, "#ff9a45"); grad.addColorStop(1, "#ffcb7a");
+        g.fillStyle = grad; g.globalAlpha = px >= 0 ? 0.35 : 0.9;
+        g.fill();
+      } else if (px >= 0) {
+        g.beginPath(); g.rect(0, 0, px, h); g.clip();
+        g.beginPath();
+        for (let x = 0; x < n; x++) g.lineTo(x, mid - cols[x * 2 + 1] * amp);
+        for (let x = n - 1; x >= 0; x--) g.lineTo(x, mid - cols[x * 2] * amp);
+        g.closePath();
+        g.fillStyle = "#ffc06a"; g.fill();
+      }
+      g.restore();
+    }
+    if (lanes > 1) { g.fillStyle = "#5d6672"; g.fillText(ci ? "R" : "L", w - 14, laneH * ci + 14); }
+  });
+  if (progress >= 0 && progress <= 1) {
+    g.fillStyle = "#fff"; g.fillRect(Math.round(progress * w), 0, 1.5, h);
+  }
+}
+
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+
+// Average power spectrum of the whole sound (Hann windows, mono sum).
+function spectrum(buf) {
+  const N = 4096, L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  const pow = new Float64Array(N / 2), win = new Float64Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+  const frames = Math.max(1, Math.floor(L.length / N)), stride = Math.max(1, Math.floor(frames / 120));
+  let used = 0;
+  for (let f = 0; f < frames; f += stride) {
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < N; i++) { const k = f * N + i; re[i] = k < L.length ? (L[k] + R[k]) * 0.5 * win[i] : 0; }
+    fft(re, im);
+    for (let i = 0; i < N / 2; i++) pow[i] += re[i] * re[i] + im[i] * im[i];
+    used++;
+  }
+  for (let i = 0; i < N / 2; i++) pow[i] /= used;
+  return { pow, binHz: buf.sampleRate / N };
+}
+
+function drawSpectrum() {
+  const { g, w, h } = fitCanvas($("spectrum"));
+  g.clearRect(0, 0, w, h);
+  if (!current) return;
+  const { pow, binHz } = current.spec || (current.spec = spectrum(current.buffer));
+  const fx = (f) => (Math.log(f / 20) / Math.log(1000)) * w; // 20 Hz .. 20 kHz
+  let max = 0;
+  for (let i = 1; i < pow.length; i++) max = Math.max(max, pow[i]);
+  g.font = "10px ui-monospace, Consolas, monospace"; g.lineWidth = 1;
+  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
+    const x = Math.round(fx(f)) + 0.5;
+    g.strokeStyle = "#1d2229"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+    g.fillStyle = "#4d5560"; g.fillText(f >= 1000 ? `${f / 1000}k` : f, x + 3, h - 4);
+  }
+  const db = (p) => clamp(1 + (10 * Math.log10(p / max + 1e-12)) / 72, 0, 1);
+  const pts = [];
+  for (let x = 0; x <= w; x += 2) {
+    const f0 = 20 * Math.pow(1000, x / w), f1 = 20 * Math.pow(1000, (x + 2) / w);
+    let a = Math.max(1, Math.floor(f0 / binHz)), b = Math.max(a + 1, Math.ceil(f1 / binHz)), s = 0;
+    for (let i = a; i < b && i < pow.length; i++) s += pow[i];
+    pts.push([x, h - 14 - db(s / (b - a)) * (h - 22)]);
+  }
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, "rgba(255,181,71,.55)"); grad.addColorStop(1, "rgba(255,138,61,0)");
+  g.beginPath(); g.moveTo(0, h - 14);
+  pts.forEach(([x, y]) => g.lineTo(x, y));
+  g.lineTo(w, h - 14); g.closePath(); g.fillStyle = grad; g.fill();
+  g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.strokeStyle = "#ffb547"; g.lineWidth = 1.5; g.stroke();
+
+  // energy per band, as share of the total
+  const bands = [["Sub", 20, 60], ["Low", 60, 250], ["Mid", 250, 2000], ["High", 2000, 24000]];
+  const sums = bands.map(([, lo, hi]) => { let s = 0; for (let i = Math.ceil(lo / binHz); i < Math.min(pow.length, hi / binHz); i++) s += pow[i]; return s; });
+  const total = sums.reduce((a, b) => a + b, 0) || 1;
+  $("bands").innerHTML = "";
+  bands.forEach(([name, lo, hi], i) => {
+    const pct = Math.round((sums[i] / total) * 100);
+    const b = el("div", "band");
+    b.append(el("small", null, `${name} · ${lo < 1000 ? lo : lo / 1000 + "k"}–${hi < 1000 ? hi : Math.round(hi / 1000) + "k"}`));
+    const bar = el("div", "bar"), fill = el("i"); fill.style.width = pct + "%"; bar.append(fill);
+    b.append(bar, el("b", null, pct + "%"));
+    $("bands").append(b);
+  });
+}
+
+function showSound() {
+  const i = current.info;
+  const stats = [["Length", `${i.duration.toFixed(2)}s`], ["Peak", `${i.peak_db} dB`], ["RMS", `${i.rms_db} dB`], ["Width", i.width.toFixed(2)]];
+  $("stats").innerHTML = "";
+  for (const [k, v] of stats) { const s = el("div", "stat", k); s.append(el("b", null, v)); $("stats").append(s); }
+  if (i.clipped) { const s = el("div", "stat bad", "Clipped"); s.append(el("b", null, i.clipped)); $("stats").append(s); }
+  $("notes").innerHTML = "";
+  for (const n of i.notes || []) $("notes").append(el("div", null, n));
+  $("seed").value = state.seed;
+  const chain = fxChain();
+  window.history.replaceState(null, "", `#${state.preset}/${state.seed}${chain ? "/" + encodeURIComponent(chain) : ""}`);
+  $("export-name").value = `${state.preset}_${state.seed}`;
+  $("export-msg").textContent = "";
+  const blob = new Blob([Uint8Array.from(atob(current.wavB64), (c) => c.charCodeAt(0))], { type: "audio/wav" });
+  const a = $("download");
+  if (a.href) URL.revokeObjectURL(a.href);
+  a.href = URL.createObjectURL(blob);
+  a.download = `${state.preset}_${state.seed}.wav`;
+  drawWave(); drawSpectrum(); drawHistory();
+}
+
+// ---------- history ----------
+function pushHistory(entry) {
+  // A knob drag makes many renders: they replace each other, and the render on release settles the entry.
+  if (history[0] && history[0].transient) history[0] = entry;
+  else history.unshift(entry);
+  if (history.length > 12) history.pop();
+}
+
+function drawHistory() {
+  const list = $("history");
+  list.innerHTML = "";
+  history.forEach((h) => {
+    const card = el("div", "hist" + (h === current ? " on" : ""));
+    const c = el("canvas");
+    card.append(c, el("div", null, `${niceName(h.snapshot.preset)} · ${h.snapshot.seed}`));
+    card.title = h.snapshot.fx.filter((f) => f.on).map(fxText).join(", ") || "no effects";
+    card.onclick = () => restore(h);
+    list.append(card);
+    requestAnimationFrame(() => {
+      const { g, w, h: hh } = fitCanvas(c);
+      const cols = columns(h.buffer.getChannelData(0), Math.floor(w));
+      g.fillStyle = h === current ? "#ffb547" : "#6b7480";
+      for (let x = 0; x < w; x++) { const lo = cols[x * 2], hi = cols[x * 2 + 1]; g.fillRect(x, hh / 2 - hi * hh / 2, 1, Math.max(1, (hi - lo) * hh / 2)); }
+    });
+  });
+}
+
+function restore(h) {
+  stop();
+  Object.assign(state, JSON.parse(JSON.stringify(h.snapshot)));
+  current = h;
+  renderSeq++; // drop any render in flight
+  syncAll();
+  showSound();
+  if ($("autoplay").checked) play();
+}
+
+// ---------- knobs ----------
+function makeKnob({ label, min, max, value, def, log, step, unit = "", signed, small, onInput, onCommit }) {
+  const toNorm = (v) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min);
+  const fromNorm = (t) => { t = clamp(t, 0, 1); let v = log ? min * Math.pow(max / min, t) : min + t * (max - min); if (step) v = Math.round(v / step) * step; return clamp(v, min, max); };
+  const root = el("div", "knob" + (small ? " small" : ""));
+  root.tabIndex = 0;
+  root.title = `${label}: drag up/down (Shift = fine), scroll, double-click to reset`;
+  const R = 20, C = 26, A0 = 135, SWEEP = 270;
+  const arc = (a0, a1) => {
+    const p = (a) => [C + R * Math.cos((a * Math.PI) / 180), C + R * Math.sin((a * Math.PI) / 180)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `M${x0} ${y0} A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`;
+  };
+  root.innerHTML = `<svg viewBox="0 0 52 52"><path class="track" d="${arc(A0, A0 + SWEEP)}" fill="none" stroke-width="4" stroke-linecap="round"/>
+    <path class="fill" fill="none" stroke-width="4" stroke-linecap="round"/><circle class="cap" cx="26" cy="26" r="13" stroke-width="1"/>
+    <line class="tick" x1="26" y1="26" x2="26" y2="16" stroke-width="2" stroke-linecap="round"/></svg>
+    <div class="val"></div><div class="lbl"></div>`;
+  root.querySelector(".lbl").textContent = label;
+  const fill = root.querySelector(".fill"), tick = root.querySelector(".tick"), val = root.querySelector(".val");
+  let t = toNorm(value);
+  const show = () => {
+    const v = fromNorm(t);
+    const zero = signed ? 0.5 : 0, a = A0 + SWEEP * t, az = A0 + SWEEP * zero;
+    const [s, e] = a < az ? [a, az] : [az, a];
+    fill.setAttribute("d", e - s < 0.5 ? "" : arc(s, e));
+    tick.setAttribute("transform", `rotate(${a + 90} 26 26)`);
+    val.textContent = (unit === "Hz" && v >= 1000 ? `${+(v / 1000).toFixed(v >= 10000 ? 1 : 2)}k` : fmtNum(v, step || 0)) + (unit && unit !== "Hz" ? unit : unit === "Hz" ? "Hz" : "");
+  };
+  const set = (nt, commit) => { nt = clamp(nt, 0, 1); if (nt !== t) { t = nt; show(); onInput && onInput(fromNorm(t)); } if (commit && onCommit) onCommit(fromNorm(t)); };
+  const svg = root.querySelector("svg");
+  svg.addEventListener("pointerdown", (e) => {
+    svg.setPointerCapture(e.pointerId); root.focus();
+    let y = e.clientY;
+    const move = (ev) => { const dy = y - ev.clientY; y = ev.clientY; set(t + dy / (ev.shiftKey ? 900 : 180), false); };
+    const up = () => { svg.removeEventListener("pointermove", move); svg.removeEventListener("pointerup", up); set(t, true); };
+    svg.addEventListener("pointermove", move); svg.addEventListener("pointerup", up);
+  });
+  root.addEventListener("wheel", (e) => { e.preventDefault(); set(t - Math.sign(e.deltaY) * (e.shiftKey ? 0.005 : 0.025), true); }, { passive: false });
+  root.addEventListener("dblclick", () => set(toNorm(def !== undefined ? def : value), true));
+  root.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); set(t + 0.02, true); }
+    if (e.key === "ArrowDown" || e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); set(t - 0.02, true); }
+  });
+  show();
+  return root;
+}
+
+function makeSeg(options, value, onPick, small) {
+  const seg = el("div", "seg" + (small ? " small" : ""));
+  for (const o of options) {
+    const b = el("button", o === value ? "on" : "", String(o).replace(/_/g, " "));
+    b.onclick = () => { seg.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); onPick(o); };
+    seg.append(b);
+  }
+  return seg;
+}
+
+// ---------- sound controls ----------
+function buildSoundControls() {
+  const row = $("sound-knobs");
+  row.innerHTML = "";
+  $("retro-tools").hidden = state.engine !== "retro";
+  if (state.engine === "cinematic") {
+    const p = META.cinematic.find((c) => c.name === state.preset);
+    row.append(makeKnob({ label: "Length", min: 0.5, max: 20, value: state.length, def: p.length, log: true, unit: "s",
+      onInput: (v) => { state.length = +v.toFixed(2); scheduleRender({ delay: 250, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
+    row.append(makeKnob({ label: "Intensity", min: 0, max: 1, value: state.intensity, def: 0.6,
+      onInput: (v) => { state.intensity = +v.toFixed(3); scheduleRender({ delay: 250, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
+  } else buildRetroKnobs();
+}
+
+function buildRetroKnobs() {
+  if (state.engine !== "retro" || !state.params) return;
+  const row = $("sound-knobs");
+  if (row.contains(document.activeElement) && row.dataset.preset === state.preset + state.seed) return; // don't rebuild under the user's hand
+  row.dataset.preset = state.preset + state.seed;
+  row.innerHTML = "";
+  for (const k of META.retroKnobs) {
+    row.append(makeKnob({ label: RETRO_LABELS[k.key] || k.key, min: k.signed ? -1 : 0, max: 1, value: state.params[k.key] || 0,
+      signed: k.signed, onInput: (v) => { state.params = { ...state.params, [k.key]: +v.toFixed(4) }; scheduleRender({ delay: 180, transient: true }); },
+      onCommit: () => scheduleRender({ play: true }) }));
+  }
+  const seg = $("wave-type");
+  seg.replaceWith(Object.assign(makeSeg(WAVE_NAMES, WAVE_NAMES[state.params.wave_type] || "square", (w) => {
+    state.params = { ...state.params, wave_type: WAVE_NAMES.indexOf(w) }; scheduleRender({ delay: 0, play: true });
+  }, true), { id: "wave-type" }));
+}
+
+// ---------- effects ----------
+function addFx(type) {
+  const values = {};
+  for (const p of FX_SPECS[type].params) values[p.k] = p.def;
+  state.fx.push({ type, on: true, values });
+  buildFx();
+  scheduleRender({ delay: 0, play: true });
+}
+
+function buildFx() {
+  const list = $("fx-list");
+  list.innerHTML = "";
+  $("fx-empty").hidden = state.fx.length > 0;
+  state.fx.forEach((f, idx) => {
+    const spec = FX_SPECS[f.type];
+    const card = el("div", "fx-card" + (f.on ? "" : " off"));
+    const head = el("div", "fx-card-head");
+    const power = el("button", "power" + (f.on ? " on" : ""));
+    power.title = f.on ? "Bypass" : "Enable";
+    power.onclick = () => { f.on = !f.on; buildFx(); scheduleRender({ delay: 0, play: true }); };
+    head.append(power, el("span", "name", spec.label));
+    const mini = (txt, title, fn, disabled) => { const b = el("button", "mini", txt); b.title = title; b.disabled = disabled; if (disabled) b.style.opacity = .25; b.onclick = fn; head.append(b); };
+    mini("↑", "Move up", () => { [state.fx[idx - 1], state.fx[idx]] = [state.fx[idx], state.fx[idx - 1]]; buildFx(); scheduleRender({ delay: 0, play: true }); }, idx === 0);
+    mini("↓", "Move down", () => { [state.fx[idx + 1], state.fx[idx]] = [state.fx[idx], state.fx[idx + 1]]; buildFx(); scheduleRender({ delay: 0, play: true }); }, idx === state.fx.length - 1);
+    mini("✕", "Remove", () => { state.fx.splice(idx, 1); buildFx(); scheduleRender({ delay: 0, play: true }); });
+    card.append(head);
+    const choices = el("div", "choices"), knobs = el("div", "knob-row");
+    for (const p of spec.params) {
+      if (p.choices) choices.append(makeSeg(p.choices, f.values[p.k], (v) => { f.values[p.k] = v; scheduleRender({ delay: 0, play: true }); }, true));
+      else if (p.flag) choices.append(makeSeg(["off", p.label || p.k], f.values[p.k] ? (p.label || p.k) : "off", (v) => { f.values[p.k] = v !== "off"; scheduleRender({ delay: 0, play: true }); }, true));
+      else knobs.append(makeKnob({ label: p.label || p.k, min: p.min, max: p.max, value: f.values[p.k], def: p.def, log: p.log, step: p.step,
+        unit: p.unit, signed: p.min < 0 && p.max > 0, small: true,
+        onInput: (v) => { f.values[p.k] = v; scheduleRender({ delay: 220, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
+    }
+    if (choices.children.length) card.append(choices);
+    if (knobs.children.length) card.append(knobs);
+    list.append(card);
+  });
+}
+
+// "reverb hall wet=0.3, delay 280" -> cards (positional values fill the spec's pos params in order).
+function parseChain(text) {
+  const out = [];
+  for (const item of text.split(",").map((x) => x.trim()).filter(Boolean)) {
+    const [type, ...args] = item.split(/\s+/);
+    const spec = FX_SPECS[type];
+    if (!spec) continue;
+    const values = {};
+    for (const p of spec.params) values[p.k] = p.flag ? false : p.def;
+    const posParams = spec.params.filter((p) => p.pos);
+    let pi = 0;
+    for (const a of args) {
+      const eq = a.indexOf("=");
+      const p = eq > 0 ? spec.params.find((q) => q.k === a.slice(0, eq)) : spec.params.find((q) => q.flag && q.k === a) || posParams[pi++];
+      if (!p) continue;
+      const raw = eq > 0 ? a.slice(eq + 1) : a;
+      values[p.k] = p.flag ? true : p.choices ? raw : clamp(parseFloat(raw) || p.def, p.min, p.max);
+    }
+    out.push({ type, on: true, values });
+  }
+  return out;
+}
+
+function buildFxMenu() {
+  const menu = $("fx-menu");
+  for (const [type, spec] of Object.entries(FX_SPECS)) {
+    if (!META.effects[type]) continue;
+    const b = el("button", null, spec.label);
+    b.append(el("small", null, spec.hint));
+    b.onclick = () => { menu.hidden = true; addFx(type); };
+    menu.append(b);
+  }
+  $("add-fx").onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; };
+  document.addEventListener("click", (e) => { if (!menu.contains(e.target)) menu.hidden = true; });
+}
+
+// ---------- presets ----------
+function selectPreset(engine, name, { seed } = {}) {
+  stop();
+  state.engine = engine; state.preset = name;
+  state.seed = seed !== undefined ? seed : state.seed;
+  state.params = null;
+  if (engine === "cinematic") state.length = META.cinematic.find((c) => c.name === name).length;
+  syncAll();
+  scheduleRender({ delay: 0, play: true });
+}
+
+function syncAll() {
+  document.querySelectorAll(".preset-list li").forEach((li) => li.classList.toggle("on", li.dataset.name === state.preset));
+  $("engine-tag").textContent = state.engine === "cinematic" ? "cinematic · 48 kHz stereo" : "retro · jsfxr";
+  $("title").textContent = niceName(state.preset);
+  const c = META.cinematic.find((x) => x.name === state.preset);
+  $("describe").textContent = c ? c.describe : "8-bit game sound. Shape it with the knobs, or mutate for variations.";
+  $("seed").value = state.seed;
+  $("sound-knobs").dataset.preset = "";
+  buildSoundControls();
+  buildFx();
+}
+
+function newSeed() { state.seed = Math.floor(Math.random() * 999999) + 1; state.params = null; stop(); scheduleRender({ delay: 0, play: true }); $("seed").value = state.seed; }
+function stepSeed(d) { state.seed = Math.max(1, state.seed + d); state.params = null; stop(); scheduleRender({ delay: 0, play: true }); $("seed").value = state.seed; }
+
+// ---------- export ----------
+async function exportNow() {
+  const msg = $("export-msg");
+  msg.className = "export-msg"; msg.textContent = "Saving…";
+  try {
+    const r = await api("/api/export", { ...requestBody(), folder: $("export-dir").value, name: $("export-name").value });
+    msg.textContent = `Saved ${r.file}`;
+  } catch (e) { msg.className = "export-msg err"; msg.textContent = e.message; }
+}
+
+// ---------- start ----------
+async function init() {
+  META = await api("/api/meta");
+  const fill = (id, items, engine) => {
+    for (const it of items) {
+      const name = typeof it === "string" ? it : it.name;
+      const li = el("li", null, niceName(name));
+      li.dataset.name = name;
+      if (it.describe) li.title = it.describe;
+      li.onclick = () => selectPreset(engine, name);
+      $(id).append(li);
+    }
+  };
+  fill("list-cinematic", META.cinematic, "cinematic");
+  fill("list-retro", META.retro, "retro");
+  $("export-dir").value = META.exportDir;
+  buildFxMenu();
+
+  $("play").onclick = () => (source ? stop() : play());
+  $("wave").onclick = (e) => { if (!current) return; const r = e.target.getBoundingClientRect(); play(((e.clientX - r.left) / r.width) * current.buffer.duration); };
+  $("new-seed").onclick = newSeed;
+  $("seed-prev").onclick = () => stepSeed(-1);
+  $("seed-next").onclick = () => stepSeed(1);
+  $("seed").onchange = () => { const n = parseInt($("seed").value, 10); if (n > 0) { state.seed = n; state.params = null; scheduleRender({ delay: 0, play: true }); } else $("seed").value = state.seed; };
+  $("mutate").onclick = () => { stop(); playAfter = true; doRender({ mutate: true, mutateSeed: Math.floor(Math.random() * 1e9) }); };
+  $("export").onclick = exportNow;
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === "Space") { e.preventDefault(); source ? stop() : play(); }
+    else if (e.key === "n" || e.key === "N") newSeed();
+    else if (e.key === "ArrowLeft") stepSeed(-1);
+    else if (e.key === "ArrowRight") stepSeed(1);
+    else if (e.key === "e" || e.key === "E") exportNow();
+  });
+  window.addEventListener("resize", () => { if (current) { waveCache = null; drawWave(); drawSpectrum(); } });
+
+  // Start from the URL hash (#preset/seed) when there is one.
+  const [hp, hs, hfx] = location.hash.slice(1).split("/").map(decodeURIComponent);
+  if (hfx) state.fx = parseChain(hfx);
+  const cin = META.cinematic.find((c) => c.name === hp);
+  if (cin || META.retro.includes(hp)) { state.engine = cin ? "cinematic" : "retro"; state.preset = hp; }
+  else state.preset = META.cinematic[0].name;
+  state.length = cin ? cin.length : META.cinematic[0].length;
+  if (parseInt(hs, 10) > 0) state.seed = parseInt(hs, 10);
+  syncAll();
+  playAfter = false;
+  doRender();
+}
+
+init().catch((e) => { document.body.prepend(el("pre", null, "sfx studio failed to start: " + e.message)); });
