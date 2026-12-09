@@ -25,6 +25,13 @@ Rudy: "continue and compact the add layer drop down". Committed locally, **nothi
   before. Playwright: WAV via the menu, MP3 dropped on the panel, reverse, export (samples/ folder written),
   no page errors. `sfx render` of the exported sidecar into another folder copies the samples, and the audio is
   byte-identical.
+- **Reverse keeps the reverb tail at the END** (Rudy: "if you have reverse, you still have to have the reverb
+  tail... not on the front end"). The Reverse button now puts `reverse` FIRST in the chain (was last, which turned
+  the tail into a front swell with nothing after). Cinematic: `addMasterFx` moves a reverse to the very front of
+  the master, so the preset's own master reverb also tails after it; the existing pad gives room. Retro and
+  `sfx fx`: `processSound` pads after the last reverse when reverb/delay follow. Old `#.../reverb..., reverse`
+  links still load. Sample-layer reverse is in the source, so effects already come after it. Measured: tails at
+  the end on all three paths; presets byte-identical; npm test passes.
 - **Rudy must restart his UI server** (port 5177) to get the sample upload and the menu.
 
 ### Next steps

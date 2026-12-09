@@ -88,9 +88,9 @@ let actx = null, source = null, playStart = 0, rafId = 0;
 let renderSeq = 0, renderTimer = 0, playAfter = false, nextTransient = false;
 
 const snapshot = () => JSON.parse(JSON.stringify(state));
-// The Reverse button adds "reverse" after every effect card.
-// The Reverse button and the fade knobs add their steps after every effect card.
-const fxChain = () => [...state.fx.filter((f) => f.on).map(fxText), ...(state.reverse ? ["reverse"] : []),
+// The Reverse button puts "reverse" before every effect card, so reverb and delay ring out after the
+// reversed sound (a tail at the end, not a swell at the front). The fade knobs come last.
+const fxChain = () => [...(state.reverse ? ["reverse"] : []), ...state.fx.filter((f) => f.on).map(fxText),
   ...(state.fadeIn > 0 ? [`fade in ${fmtNum(state.fadeIn, 0)}`] : []), ...(state.fadeOut > 0 ? [`fade out ${fmtNum(state.fadeOut, 0)}`] : [])].join(", ");
 
 function fmtNum(v, step) {
@@ -1068,7 +1068,8 @@ async function init() {
   if (hfx) {
     const items = hfx.split(",").map((x) => x.trim());
     for (let m; items.length && (m = items[items.length - 1].match(/^fade (in|out) ([\d.]+)$/));) { state[m[1] === "in" ? "fadeIn" : "fadeOut"] = +m[2]; items.pop(); }
-    if (items[items.length - 1] === "reverse") { state.reverse = true; items.pop(); }
+    if (items[0] === "reverse") { state.reverse = true; items.shift(); }
+    else if (items[items.length - 1] === "reverse") { state.reverse = true; items.pop(); } // older links
     state.fx = parseChain(items.join(", "));
   }
   const cin = META.cinematic.find((c) => c.name === hp);

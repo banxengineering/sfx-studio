@@ -217,8 +217,14 @@ function trimSilence(L, R, rate, minLen, master) {
 
 // Put extra effects into a recipe's master chain, before its final limit/normalize.
 function addMasterFx(recipe, chain) {
-  const steps = fx.parse(chain);
+  let steps = fx.parse(chain);
   const master = (recipe.master !== undefined ? recipe.master : ["normalize -1"]).slice();
+  // A reverse goes to the very front of the master: the preset's own reverb and every added
+  // effect then run on the reversed sound, so their tails ring out at the end.
+  if (steps.some((s) => s.name === "reverse")) {
+    steps = steps.filter((s) => s.name !== "reverse");
+    master.unshift("reverse");
+  }
   let at = master.length;
   while (at > 0 && fx.LEVEL_OPS.has(String(master[at - 1]).trim().split(/\s+/)[0])) at--;
   master.splice(at, 0, ...steps.map((x) => x.text));

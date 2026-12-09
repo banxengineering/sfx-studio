@@ -425,9 +425,19 @@ function trimHead(L, R, rate) {
 
 // Process a finished sound (retro output or any WAV): optional tail room, the
 // chain, trailing-silence trim, and a safety limiter if it would clip.
+// The tail room is padded on before the chain runs, so a reverse moves it to the front. When reverb or
+// delay come after the last reverse, give them their own room right after it.
+function roomAfterReverse(steps) {
+  const last = steps.map((s) => s.name).lastIndexOf("reverse");
+  if (last < 0 || (steps[last + 1] && steps[last + 1].name === "pad")) return;
+  const t = tailSeconds(steps.slice(last + 1));
+  if (t > 0) steps.splice(last + 1, 0, ...parse(`pad ${Math.round(t * 100) / 100}`));
+}
+
 function processSound(chain, L, R, rate, { tail = true } = {}) {
   const notes = [];
   const steps = parse(chain);
+  if (tail) roomAfterReverse(steps);
   if (tail) {
     const t = tailSeconds(steps);
     if (t > 0) { const p = pad(L, R, rate, [String(t)]); L = p.L; R = p.R || p.L; }
