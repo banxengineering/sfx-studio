@@ -118,7 +118,7 @@ Two engines: retro (jsfxr, 8-bit style, 44.1 kHz 16-bit mono) and cinematic
 
 Usage:
   sfx gen <preset> [-o out.wav] [--count N] [--seed N] [--set key=val ...]
-  sfx gen <cinematic preset> [-o out.wav] [--count N] [--seed N] [--length S] [--intensity 0..1]
+  sfx gen <cinematic preset> [-o out.wav] [--count N] [--seed N] [--length S] [--intensity 0..1] [--pitch st]
   sfx render <file.sfxr.json | file.recipe.json | sfxr.me URL | base58> [-o out.wav]
   sfx mutate <file.sfxr.json | URL> [-o out.wav] [--count N] [--seed N] [--amount N]
   sfx fx <in.wav> --fx "reverb hall wet=0.3, distort 0.3" [-o out.wav] [--no-tail]
@@ -142,6 +142,7 @@ Options:
   --vol N            volume 0..1 (same as --set sound_vol=N)
   --length S         cinematic: length in seconds
   --intensity N      cinematic: 0 (gentle) .. 1 (huge), default 0.6
+  --pitch N          cinematic: shift all frequencies by N semitones (-24..24), e.g. -5 = deeper
   --fx "a, b, ..."   add effects to any command. Retro: makes the WAV stereo 24-bit and is
                      saved in the sidecar. Cinematic: added to the recipe's master chain.
   --amount N         mutate strength, number of mutate passes (default 1)
@@ -214,7 +215,7 @@ function main() {
       outPaths(a.out, count, `${cname}.wav`).forEach((out, i) => {
         const seed = seedFor(i);
         let recipe;
-        try { recipe = cinematic.build(cname, seed, { length: a.length, intensity: a.intensity }); } catch (e) { die(e.message); }
+        try { recipe = cinematic.build(cname, seed, { length: a.length, intensity: a.intensity, pitch: a.pitch }); } catch (e) { die(e.message); }
         if (a.fx) addMasterFx(recipe, a.fx);
         results.push(writeCinematic(recipe, out, { preset: cname }, opts));
       });

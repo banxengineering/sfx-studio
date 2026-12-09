@@ -74,7 +74,7 @@ const niceName = (s) => RETRO_NICE[s] || s.replace(/_/g, " ").replace(/^\w/, (c)
 
 // ---------- state ----------
 let META = null;
-const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, params: null, fx: [] };
+const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, pitch: 0, params: null, fx: [] };
 let current = null;      // { buffer, info, wavB64, snapshot }
 const history = [];      // [{ snapshot, buffer, info, wavB64, at }]
 let actx = null, source = null, playStart = 0, rafId = 0;
@@ -111,7 +111,7 @@ async function api(path, body) {
 
 function requestBody() {
   const b = { engine: state.engine, preset: state.preset, seed: state.seed, fx: fxChain() };
-  if (state.engine === "cinematic") { b.length = state.length; b.intensity = state.intensity; }
+  if (state.engine === "cinematic") { b.length = state.length; b.intensity = state.intensity; b.pitch = state.pitch; }
   else if (state.params) b.params = state.params;
   return b;
 }
@@ -492,6 +492,8 @@ function buildSoundControls() {
       onInput: (v) => { state.length = +v.toFixed(2); scheduleRender({ delay: 250, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
     row.append(makeKnob({ label: "Intensity", min: 0, max: 1, value: state.intensity, def: 0.6,
       onInput: (v) => { state.intensity = +v.toFixed(3); scheduleRender({ delay: 250, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
+    row.append(makeKnob({ label: "Pitch", min: -24, max: 24, value: state.pitch, def: 0, step: 0.5, unit: "st", signed: true,
+      onInput: (v) => { state.pitch = v; scheduleRender({ delay: 250, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
   } else buildRetroKnobs();
 }
 
@@ -594,6 +596,7 @@ function selectPreset(engine, name, { seed } = {}) {
   state.engine = engine; state.preset = name;
   state.seed = seed !== undefined ? seed : state.seed;
   state.params = null;
+  state.pitch = 0;
   if (engine === "cinematic") state.length = META.cinematic.find((c) => c.name === name).length;
   syncAll();
   scheduleRender({ delay: 0, play: true });

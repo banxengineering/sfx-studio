@@ -18,6 +18,9 @@ he has not used it yet) and on the test sounds in `test-platformer/audio/cinemat
   history strip (12; a knob drag counts as one entry), URL hash `#preset/seed/fx chain`. Keys: Space, N, arrows, E.
 - Refactor: retro logic moved from sfx.js to `engines/retro.js`; `addMasterFx` into `engines/layer.js`; sfx.js
   errors throw `CliError` and it exports its writers. Verified CLI output byte-identical before/after (6 cases).
+- Pitch (added after Rudy asked to "adjust frequency"): cinematic `pitch` option (-24..24 semitones) shifts every
+  oscillator freq and filter cutoff in the recipe (recipes/cinematic.js `transpose`); CLI `--pitch`, UI Pitch knob.
+  pitch 0 output unchanged, recipes still re-render exactly. Retro already had its Pitch knob (p_base_freq).
 - Decided against audio/ui (license unchecked, not needed): hand-made SVG knob + canvas drawing.
 - Tested with a Playwright script (scratch only, not in repo): knob drag, seeds, add/bypass fx, mutate, wave type,
   export, history restore, play; no console errors. Audio playback itself not heard by Claude.

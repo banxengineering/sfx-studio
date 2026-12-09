@@ -4,7 +4,7 @@
 // seed sounds different but in the same family. The returned recipe holds only
 // fixed numbers, so the saved .recipe.json re-renders the same sound exactly.
 //
-// Options: length (seconds), intensity (0..1, default 0.6).
+// Options: length (seconds), intensity (0..1, default 0.6), pitch (semitones, -24..24, default 0).
 
 const { mulberry32, picker } = require("../dsp/rng");
 
@@ -76,6 +76,21 @@ const PRESETS = {
   },
 };
 
+// Shift every oscillator frequency and filter cutoff by a number of semitones.
+// Values may be numbers or curves [[t, v, shape?], ...]; results stay plain numbers.
+function transpose(layers, semitones) {
+  const k = Math.pow(2, semitones / 12);
+  const shift = (v, lo, hi) => {
+    const f = (x) => Math.round(Math.max(lo, Math.min(hi, x * k)) * 100) / 100;
+    return Array.isArray(v) ? v.map((pt) => [pt[0], f(pt[1]), ...pt.slice(2)]) : typeof v === "number" ? f(v) : v;
+  };
+  for (const layer of layers) {
+    if (layer.source && layer.source.freq !== undefined) layer.source.freq = shift(layer.source.freq, 10, 20000);
+    const filters = layer.filter ? (Array.isArray(layer.filter) ? layer.filter : [layer.filter]) : [];
+    for (const f of filters) if (f.cutoff !== undefined) f.cutoff = shift(f.cutoff, 20, 20000);
+  }
+}
+
 function build(name, seed, opts = {}) {
   const preset = PRESETS[name];
   if (!preset) return null;
@@ -84,6 +99,9 @@ function build(name, seed, opts = {}) {
   const intensity = Math.max(0, Math.min(1, opts.intensity !== undefined ? +opts.intensity : 0.6));
   const p = picker(mulberry32(seed));
   const body = preset.build(p, length, intensity);
+  const pitch = opts.pitch !== undefined ? +opts.pitch : 0;
+  if (!(pitch >= -24 && pitch <= 24)) throw new Error("--pitch must be between -24 and 24 semitones");
+  if (pitch) transpose(body.layers, pitch);
   return { engine: "layer", length, seed, rate: 48000, bits: 24, ...body };
 }
 
