@@ -1,17 +1,44 @@
 # Status
 
-## START HERE (update 2026-12-09, end of fifth session)
+## START HERE (handoff 2026-12-09, end of fifth session)
 
-**Milestone 3a (layer controls) and the 3b preset set are built and committed locally (not pushed).**
-Rudy said "continue and don't stop till you're done, I will test once": he has NOT heard any of this yet.
-NEXT:
-1. **Rudy tests**: `node sfx-cli/sfx.js ui`, try each new cinematic preset and the Layers panel. Test takes
-   (2 seeds each) are in `test-platformer/audio/cinematic/` (`impact_hit_1.wav` ... `glitch_stutter_2.wav`,
-   `riser_noise_tail_1.wav`). Tune presets from his verdicts (Claude can't hear: all tuning so far is by
-   stats, band energy and loudness-over-time shapes).
-2. Then (PLAN.md 3b rest): sample layer (`"source": {"type": "sample", "file": ...}`), `layer`/`chain` commands, `analyze`.
-3. Milestone 4: update the `sfx` skill with the cinematic engine and recipe writing.
-Still pending: Rudy's verdict on the older test sounds in `test-platformer/audio/cinematic/`.
+All committed locally, **nothing pushed** (push only when Rudy says so).
+
+### Done this session (commits)
+- de80558 Layers panel (mute, solo, gain, pan, tone, pitch per layer) + 10 new cinematic presets
+  (impact_hit, braam, whoosh, cymbal_crash, reverse_cymbal, downlifter, riser_synth, riser_shepard,
+  tension_drone, glitch_stutter), new `shepard` source, riser_noise reverb tail.
+- c609114 Fix: muting every layer kept playing the old sound; a failed render now clears it.
+- 87523b9 Sound and Layers side by side (Rudy asked: "you wouldn't know the layers are there unless you scroll").
+- a93e3fa "+ Add layer": 11 sources, each with freq, glide, filter, cutoff, reso, attack, decay, start, drive, remove.
+- Rudy's words: asked "are the layers working?" (yes, verified each control changes the audio); "how do you add a
+  new layer?" -> built it; "do what makes sense then i can test". He has NOT heard or tested the presets or
+  add-layer yet.
+
+### Open questions (unanswered)
+- Verdicts on the new presets (test takes in `test-platformer/audio/cinematic/`, 2 seeds each, plus
+  `riser_noise_tail_1.wav`) and on the older test sounds there.
+- Should added layers survive a preset change? (Now: kept on new seed, cleared on preset change.)
+
+### Next steps, in order
+1. Rudy tests: restart `node sfx-cli/sfx.js ui` (server code changed), try presets, Layers, + Add layer.
+2. Tune presets / UI from his verdicts (Claude can't hear: tuning is by stats, band energy, loudness shapes).
+3. PLAN.md 3b rest: sample layer (`"source": {"type": "sample", "file": ...}`), `layer`/`chain` commands, `analyze`.
+4. Milestone 4: update the `sfx` skill with the cinematic engine and recipe writing.
+
+### Offered, not built / known gaps
+- transition_swell preset (in PLAN list) not built.
+- Turning an added layer's filter on doesn't show its Tone knob until the rows rebuild (cutoff knob works).
+- Layer edits and added layers are not in the URL hash (by design, like length/intensity/pitch).
+- Gain on a layer changes balance, not loudness: master normalizes (boosting one layer makes the sound quieter overall).
+- On a ~950 px tall window, presets with 6 layers still need a short scroll; 1920x1080 fits without scrolling.
+
+### How to test
+- `node sfx-cli/sfx.js ui` (default port 5177). `npm test` in sfx-cli (36 effect checks).
+- Headless checks used this session live in the session scratchpad (may be gone): a preset stress script
+  (all presets x seeds/lengths/intensity/pitch: errors, NaN, clipping, DC) and Playwright scripts using
+  `playwright-core` + Chromium at `~/AppData/Local/ms-playwright/chromium-1255/chrome-win64/chrome.exe`
+  against `sfx ui --port 5199 --no-open`. Rebuild them if needed; keep them out of the repo.
 
 ### Fifth session (all tested: Node checks + Playwright in Chromium, no page errors)
 - **Late, after Rudy's first look:** (1) fixed: with every layer muted the page kept playing the previous sound;
