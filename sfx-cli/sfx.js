@@ -13,6 +13,7 @@ const layerEngine = require("./engines/layer");
 const cinematic = require("./recipes/cinematic");
 const mixdsp = require("./dsp/mix");
 const wav = require("./dsp/wav");
+const fxdsp = require("./dsp/fx");
 
 const PRESETS = ["pickupCoin", "laserShoot", "explosion", "powerUp", "hitHurt",
   "jump", "blipSelect", "synth", "tone", "click", "random"];
@@ -172,21 +173,43 @@ function writeSound(p, seed, outPath, meta, opts) {
     for (let i = 0; i < samples.length; i++) samples[i] *= g;
     if (!opts.normalize) notes.push(`peak was ${peak.toFixed(2)}; scaled down to ${TARGET} to avoid clipping`);
   }
-  const { buf, clipped } = wavBytes(samples, 44100);
+  let buf, clipped, st = stats(samples);
+  if (opts.fx) {
+    // Effects make the sound stereo; write 44.1 kHz 24-bit stereo.
+    let r;
+    try { r = fxdsp.processSound(opts.fx, samples, samples, 44100); } catch (e) { die(e.message); }
+    notes.push(...r.notes);
+    ({ buf, clipped } = wav.encode([r.L, r.R], 44100, 24));
+    st = { duration: +(r.L.length / 44100).toFixed(3), peak: +mixdsp.peakOf(r.L, r.R).toFixed(3) };
+  } else {
+    ({ buf, clipped } = wavBytes(samples, 44100));
+  }
   const abs = path.resolve(outPath);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, buf);
   const params = plainParams(p);
   const b58 = new Params().fromJSON(params).toB58();
   const sidecar = abs.replace(/\.wav$/i, "") + ".sfxr.json";
-  const info = { file: abs, ...meta, seed, ...stats(samples), clipped,
-    ...(notes.length ? { notes } : {}), url: "https://sfxr.me/#" + b58, params };
+  const info = { file: abs, ...meta, seed, ...st, clipped,
+    ...(notes.length ? { notes } : {}), url: "https://sfxr.me/#" + b58, ...(opts.fx ? { fx: opts.fx } : {}), params };
   if (!opts.noSidecar) fs.writeFileSync(sidecar, JSON.stringify(info, null, 2) + "\n");
   if (opts.play) playWav(abs);
   return info;
 }
 
 // ---------- cinematic (layer engine) ----------
+// Put extra effects into a recipe's master chain, before its final limit/normalize.
+function addMasterFx(recipe, chain) {
+  let steps;
+  try { steps = fxdsp.parse(chain); } catch (e) { die(e.message); }
+  const master = (recipe.master !== undefined ? recipe.master : ["normalize -1"]).slice();
+  let at = master.length;
+  while (at > 0 && fxdsp.LEVEL_OPS.has(String(master[at - 1]).trim().split(/\s+/)[0])) at--;
+  master.splice(at, 0, ...steps.map((x) => x.text));
+  recipe.master = master;
+  return recipe;
+}
+
 function writeCinematic(recipe, outPath, meta, opts) {
   let out;
   try { out = layerEngine.renderRecipe(recipe); } catch (e) { die(e.message); }
@@ -227,7 +250,7 @@ function parseArgs(argv) {
     if (t === "--set" || t === "-s") a.set.push(argv[++i]);
     else if (t.startsWith("--")) {
       const key = t.slice(2);
-      if (["play", "json", "no-sidecar", "normalize", "help"].includes(key)) a[key] = true;
+      if (["play", "json", "no-sidecar", "normalize", "help", "no-tail"].includes(key)) a[key] = true;
       else a[key] = argv[++i];
     } else if (t === "-h") a.help = true;
     else if (t === "-o") a.out = argv[++i];
@@ -270,6 +293,9 @@ Usage:
   sfx gen <cinematic preset> [-o out.wav] [--count N] [--seed N] [--length S] [--intensity 0..1]
   sfx render <file.sfxr.json | file.recipe.json | sfxr.me URL | base58> [-o out.wav]
   sfx mutate <file.sfxr.json | URL> [-o out.wav] [--count N] [--seed N] [--amount N]
+  sfx fx <in.wav> --fx "reverb hall wet=0.3, distort 0.3" [-o out.wav] [--no-tail]
+                         run effects on any WAV (tail room for reverb/delay is added, then trimmed)
+  sfx effects            list every effect and its options
   sfx presets            list presets
   sfx params             list every parameter, its range and what it does
   sfx play <file.wav>    play a WAV (Windows/macOS/Linux)
@@ -286,6 +312,8 @@ Options:
   --vol N            volume 0..1 (same as --set sound_vol=N)
   --length S         cinematic: length in seconds
   --intensity N      cinematic: 0 (gentle) .. 1 (huge), default 0.6
+  --fx "a, b, ..."   add effects to any command. Retro: makes the WAV stereo 24-bit and is
+                     saved in the sidecar. Cinematic: added to the recipe's master chain.
   --amount N         mutate strength, number of mutate passes (default 1)
   --normalize        scale every sound to the same peak level (0.95)
   --play             play each sound after writing it
@@ -302,7 +330,7 @@ function main() {
   if (!cmd || a.help || cmd === "help") { console.log(HELP); return; }
   const count = Math.max(1, parseInt(a.count || "1", 10));
   const baseSeed = a.seed !== undefined ? parseInt(a.seed, 10) : null;
-  const opts = { play: a.play, noSidecar: a["no-sidecar"], normalize: a.normalize };
+  const opts = { play: a.play, noSidecar: a["no-sidecar"], normalize: a.normalize, fx: a.fx };
   if (a.vol !== undefined) a.set.push("sound_vol=" + a.vol);
   const seedFor = (i) => (baseSeed === null ? newSeed() : baseSeed + i);
 
@@ -314,6 +342,28 @@ function main() {
   }
   if (cmd === "params") {
     for (const [k, v] of Object.entries(PARAM_HELP)) console.log(k.padEnd(16) + v);
+    return;
+  }
+  if (cmd === "effects") {
+    for (const v of Object.values(fxdsp.EFFECTS)) console.log("  " + v.usage);
+    return;
+  }
+  if (cmd === "fx") {
+    const inp = a._[1];
+    if (!inp || !fs.existsSync(inp) || !fs.statSync(inp).isFile()) die("fx needs an existing .wav file");
+    if (!a.fx) die('fx needs --fx "effect, effect ...". Run: sfx effects');
+    let dec, r;
+    try { dec = wav.decode(fs.readFileSync(inp)); } catch (e) { die(`${inp}: ${e.message}`); }
+    const L = dec.channels[0], R = dec.channels[1] || dec.channels[0];
+    try { r = fxdsp.processSound(a.fx, L, R, dec.rate, { tail: !a["no-tail"] }); } catch (e) { die(e.message); }
+    const out = path.resolve(outPaths(a.out, 1, inp.replace(/\.wav$/i, "") + "_fx.wav")[0]);
+    const { buf, clipped } = wav.encode([r.L, r.R], dec.rate, 24);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, buf);
+    const info = { file: out, source: path.resolve(inp), fx: a.fx, seed: "-", ...mixdsp.stats(r.L, r.R, dec.rate), clipped,
+      ...(r.notes.length ? { notes: r.notes } : {}) };
+    if (a.play) playWav(out);
+    report([info], a.json);
     return;
   }
   if (cmd === "play") {
@@ -331,6 +381,7 @@ function main() {
         const seed = seedFor(i);
         let recipe;
         try { recipe = cinematic.build(cname, seed, { length: a.length, intensity: a.intensity }); } catch (e) { die(e.message); }
+        if (a.fx) addMasterFx(recipe, a.fx);
         results.push(writeCinematic(recipe, out, { preset: cname }, opts));
       });
       report(results, a.json);
@@ -351,6 +402,7 @@ function main() {
       try { data = JSON.parse(fs.readFileSync(a._[1], "utf8")); } catch (e) { die(`${a._[1]} is not valid JSON: ${e.message}`); }
       if (data.engine === "layer") {
         if (baseSeed !== null) data.seed = baseSeed;
+        if (a.fx) addMasterFx(data, a.fx);
         const fallback = a._[1].replace(/(\.recipe)?\.json$/i, "") + ".wav";
         results.push(writeCinematic(data, outPaths(a.out, 1, fallback)[0], { source: a._[1] }, opts));
         report(results, a.json);
@@ -358,6 +410,10 @@ function main() {
       }
     }
     const p = applySets(loadSource(a._[1]), a.set);
+    if (!a.fx && fs.existsSync(a._[1])) {
+      const stored = JSON.parse(fs.readFileSync(a._[1], "utf8")).fx;
+      if (stored) opts.fx = stored;
+    }
     let seed = baseSeed;
     if (seed === null && fs.existsSync(a._[1])) seed = JSON.parse(fs.readFileSync(a._[1], "utf8")).seed;
     if (seed === null || seed === undefined) seed = 1;

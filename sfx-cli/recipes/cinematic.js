@@ -30,7 +30,8 @@ const PRESETS = {
             env: [[0, 0], [0.002, 1, -5], [r3(p.range(0.35, 0.6)), 0]], gain: -12 },
           { name: "punch", source: { type: "noise", color: "pink" },
             filter: { type: "lp", cutoff: [[0, r2(p.range(5000, 9000))], [r3(p.range(0.1, 0.2)), 220]], q: 0.8, slope: 24 },
-            env: [[0, 0], [0.001, 1, -6], [r3(p.range(0.2, 0.35)), 0]], gain: r2(-10 + 4 * I) },
+            env: [[0, 0], [0.001, 1, -6], [r3(p.range(0.2, 0.35)), 0]], gain: r2(-10 + 4 * I),
+            fx: [`reverb hall wet=${r2(p.range(0.25, 0.45))} size=${r2(p.range(0.8, 0.9))} lowcut=200`] },
           { name: "click", source: { type: "noise", color: "white", stereo: false },
             filter: { type: "hp", cutoff: 2500, q: 0.7 },
             env: [[0, 1, -4], [0.012, 0]], gain: -18 },
@@ -38,7 +39,7 @@ const PRESETS = {
             filter: { type: "lp", cutoff: [[0, 260], [L, 60]], q: 0.9, slope: 24 },
             env: [[0, 0], [r3(p.range(0.03, 0.08)), 1, -2], [L, 0]], gain: r2(p.range(-12, -8)) },
         ],
-        master: ["normalize -6", `gain ${r2(3 + 4 * I)}`, "limit -1 release=150"],
+        master: ["eq lowcut 22", "normalize -6", `gain ${r2(3 + 4 * I)}`, "limit -1 release=150"],
       };
     },
   },
@@ -69,7 +70,7 @@ const PRESETS = {
               { type: "hp", cutoff: 90, q: 0.7, slope: 24 }],
             env: [[0, 0, 2], [end, 1], [L, 0]], gain: r2(-12 + 4 * I) },
         ],
-        master: ["normalize -1"],
+        master: [`reverb hall wet=${r2(p.range(0.2, 0.35))} lowcut=250`, "normalize -1"],
       };
     },
   },

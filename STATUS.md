@@ -1,10 +1,22 @@
 # Status
 
-## START HERE (update 2026-12-09, later session)
+## START HERE (update 2026-12-09, third session)
 
-**Milestone 1 is built (not committed yet).** Waiting on Rudy's verdict on the six test sounds in
-`test-platformer/audio/cinematic/` (sub_boom_1..3, riser_noise_1..3, all played for him).
-Next: milestone 2 (FX chain: reverb, delay, distortion, compressor, EQ, reverse, fade, `--fx`, `fx` command).
+**Milestones 1 and 2 are built and committed locally (not pushed).** Next: milestone 3 (more cinematic
+presets, `layer` and `chain` commands, `analyze`). Still waiting on Rudy's verdict on the test sounds in
+`test-platformer/audio/cinematic/` (sub booms, risers, riser_noise_hot, retro_boom_big_fx, retro_powerup_fx).
+
+### Milestone 2 (built)
+- `sfx-cli/dsp/fx.js`: reverb (Freeverb, room/hall/plate/huge, lowcut/highcut/predelay), delay (pingpong, tone),
+  chorus, distort (tanh/hard/fold), crush, compress (soft knee), limit, eq (RBJ biquads: shelves, peak, cuts),
+  lowpass/highpass, pitch (resample), reverse, fade, width, gain, normalize, pad. Strict parsing with usage errors.
+- Recipes: layer `fx` lists (run after pan) and `master` use the same effects. Length stays fixed in recipes.
+- CLI: `--fx` on gen/render/mutate (retro: stereo 24-bit, stored in sidecar; cinematic: inserted before the
+  final limit/normalize of master), `sfx fx in.wav --fx ...` (adds tail room, trims below -60 dB),
+  `sfx effects`. `wav.decode` reads 8/16/24/32-bit PCM and float WAVs.
+- Presets now use reverb (boom punch layer, riser master). `npm test` runs 35 effect checks
+  (EQ within 0.01 dB, reverb decays at size=1, limiter ceiling, error messages).
+- Verified: cinematic and retro+fx re-render byte-identical; retro output without fx unchanged.
 
 ### Milestone 1 (built)
 - `sfx-cli/dsp/`: rng, curve (automation + envelopes, shapes lin/exp/curvature), osc (polyBLEP saw/square,

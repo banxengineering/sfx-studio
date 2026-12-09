@@ -22,6 +22,7 @@ const { noise } = require("../dsp/noise");
 const { svf } = require("../dsp/filter");
 const mix = require("../dsp/mix");
 const { mulberry32, deriveSeed } = require("../dsp/rng");
+const fx = require("../dsp/fx");
 
 const SOURCE_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "noise"];
 const LAYER_KEYS = new Set(["name", "offset", "length", "source", "filter", "drive", "am", "env", "gain", "pan", "mute", "fx"]);
@@ -50,7 +51,8 @@ function renderSource(src, n, rate, seed, where) {
 function renderLayer(layer, idx, recipe, rate, total, notes) {
   const where = `layer ${idx + 1}${layer.name ? ` "${layer.name}"` : ""}`;
   for (const k of Object.keys(layer)) if (!LAYER_KEYS.has(k)) notes.push(`${where}: unknown key "${k}" ignored`);
-  if (layer.fx && layer.fx.length) notes.push(`${where}: "fx" isn't supported yet (FX chain comes next); skipped`);
+  let steps;
+  try { steps = fx.parse(layer.fx); } catch (e) { throw new Error(`${where}.fx: ${e.message}`); }
   const offset = Math.max(0, layer.offset || 0);
   const start = Math.round(offset * rate);
   const n = Math.max(0, Math.min(total - start, Math.round((layer.length !== undefined ? layer.length : recipe.length - offset) * rate)));
@@ -92,29 +94,28 @@ function renderLayer(layer, idx, recipe, rate, total, notes) {
   const outL = new Float64Array(n), outR = new Float64Array(n);
   for (let i = 0; i < n; i++) { outL[i] = L[i] * g[i]; outR[i] = R[i] * g[i]; }
   const pan = curve.render(layer.pan !== undefined ? layer.pan : 0, n, rate, `${where}.pan`);
-  const panned = mix.applyPan(outL, outR, pan);
-  return { start, L: panned.L, R: panned.R };
+  let out = mix.applyPan(outL, outR, pan);
+  // Layer effects run after pan, so a reverb follows where the layer sits.
+  // Length-changing effects (pitch, pad) are cut or padded back to the layer length.
+  if (steps.length) {
+    try { out = fx.run(steps, out.L, out.R, rate); } catch (e) { throw new Error(`${where}.fx: ${e.message}`); }
+    const fit = (x) => { if (x.length === n) return x; const y = new Float64Array(n); y.set(x.subarray(0, n)); return y; };
+    out = { L: fit(out.L), R: fit(out.R) };
+  }
+  return { start, L: out.L, R: out.R };
 }
 
-// Master ops are short strings: "gain -3", "limit -1 release=120", "normalize -1".
+// The master chain uses the same effects as layers ("reverb hall wet=0.3",
+// "limit -1", ...). The sound keeps the recipe length: give reverb room by
+// making "length" long enough.
 function runMaster(ops, L, R, rate, notes) {
-  let leveled = false;
-  for (const op of ops) {
-    const [name, ...args] = String(op).trim().split(/\s+/);
-    const pos = args.filter((a) => !a.includes("=")).map(Number);
-    const kv = Object.fromEntries(args.filter((a) => a.includes("=")).map((a) => a.split("=")));
-    switch (name) {
-      case "gain": mix.scale(L, R, mix.dbToGain(pos[0] || 0)); break;
-      case "normalize": mix.normalize(L, R, pos.length ? pos[0] : -1); leveled = true; break;
-      case "limit": {
-        const reduced = mix.limit(L, R, pos.length ? pos[0] : -1, kv.release ? +kv.release : 80, rate);
-        if (reduced > 0.25) notes.push(`limiter worked on ${Math.round(reduced * 100)}% of the sound; lower the master gain if it sounds squashed`);
-        leveled = true; break;
-      }
-      default: notes.push(`master: "${op}" isn't supported yet (FX chain comes next); skipped`);
-    }
-  }
-  return leveled;
+  const steps = fx.parse(ops);
+  const out = fx.run(steps, L, R, rate);
+  const total = L.length;
+  const fit = (x) => { if (x.length === total) return x; const y = new Float64Array(total); y.set(x.subarray(0, total)); return y; };
+  const res = { L: fit(out.L), R: fit(out.R === out.L ? Float64Array.from(out.L) : out.R) };
+  const last = steps.length ? steps[steps.length - 1].name : null;
+  return { ...res, leveled: steps.some((s) => fx.LEVEL_OPS.has(s.name)) && fx.LEVEL_OPS.has(last) };
 }
 
 function renderRecipe(recipe) {
@@ -125,7 +126,7 @@ function renderRecipe(recipe) {
   const rate = recipe.rate || 48000;
   if (![22050, 32000, 44100, 48000, 88200, 96000].includes(rate)) throw new Error(`unsupported rate ${rate}`);
   const total = Math.round(recipe.length * rate);
-  const L = new Float64Array(total), R = new Float64Array(total);
+  let L = new Float64Array(total), R = new Float64Array(total);
 
   recipe.layers.forEach((layer, i) => {
     if (layer.mute) return;
@@ -141,8 +142,10 @@ function renderRecipe(recipe) {
   if (mix.peakOf(L, R) === 0) throw new Error("the recipe rendered as silence (check env and gain values)");
 
   const master = recipe.master !== undefined ? recipe.master : ["normalize -1"];
-  const leveled = runMaster(master, L, R, rate, notes);
-  if (!leveled && mix.peakOf(L, R) > mix.dbToGain(-0.3)) {
+  let m;
+  try { m = runMaster(master, L, R, rate, notes); } catch (e) { throw new Error(`master: ${e.message}`); }
+  L = m.L; R = m.R;
+  if (!m.leveled && mix.peakOf(L, R) > mix.dbToGain(-0.3)) {
     mix.limit(L, R, -0.3, 80, rate);
     notes.push("output would clip; added a safety limiter at -0.3 dB (add \"limit\" or \"normalize\" to master)");
   }
