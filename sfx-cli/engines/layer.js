@@ -9,6 +9,7 @@
 //   "layers": [{
 //     "name": "sub", "offset": 0, "length": 3,
 //     "source": { "type": "sine", "freq": [[0,90],[1.2,32]] },
+//               // crackle: { "type": "crackle", "density": 800 (grains/s, curve), "decay": 2 (ms), "stereo": true }
 //               // shepard: { "type": "shepard", "low": 40, "octaves": 6, "speed": 0.5 (octaves/s, curve), "wave": "sine"|"saw" }
 //     "filter": { "type": "lp", "cutoff": 800, "q": 0.7, "slope": 24 },   // or a list of filters
 //     "drive": 0.3, "am": { "rate": [[0,2],[4,16]], "depth": 0.5 },
@@ -19,13 +20,13 @@
 
 const curve = require("../dsp/curve");
 const osc = require("../dsp/osc");
-const { noise } = require("../dsp/noise");
+const { noise, crackle } = require("../dsp/noise");
 const { svf } = require("../dsp/filter");
 const mix = require("../dsp/mix");
 const { mulberry32, deriveSeed } = require("../dsp/rng");
 const fx = require("../dsp/fx");
 
-const SOURCE_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise"];
+const SOURCE_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise", "crackle"];
 const LAYER_KEYS = new Set(["name", "offset", "length", "source", "filter", "drive", "am", "env", "gain", "pan", "mute", "fx"]);
 
 function renderSource(src, n, rate, seed, where) {
@@ -47,6 +48,11 @@ function renderSource(src, n, rate, seed, where) {
       const low = src.low !== undefined ? +src.low : 40;
       if (!(low >= 10 && low <= 2000)) throw new Error(`${where}.source.low: between 10 and 2000 Hz`);
       return osc.shepard(n, rate, { low, octaves: src.octaves, wave: src.wave }, f("speed", 0.5, false), rand);
+    }
+    case "crackle": {
+      const decay = src.decay !== undefined ? +src.decay : 2;
+      if (!(decay >= 0.1 && decay <= 50)) throw new Error(`${where}.source.decay: between 0.1 and 50 ms`);
+      return crackle(n, rate, f("density", 800, false), decay, src.stereo !== false, mulberry32(deriveSeed(seed, 4)));
     }
     case "noise":
       return noise(n, src.color, src.stereo !== false, deriveSeed(seed, 2), deriveSeed(seed, 3));

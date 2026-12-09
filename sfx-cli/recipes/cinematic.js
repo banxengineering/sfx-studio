@@ -10,6 +10,7 @@ const { mulberry32, picker } = require("../dsp/rng");
 
 const r2 = (x) => Math.round(x * 100) / 100;
 const r3 = (x) => Math.round(x * 1000) / 1000;
+const semi = (f, s) => r2(f * Math.pow(2, s / 12));
 
 const PRESETS = {
   // Trailer sub drop: a pitched-down sine with a noise punch, a click for
@@ -343,7 +344,243 @@ const PRESETS = {
       };
     },
   },
+  // Explosion: a bright blast that darkens fast, a sub drop, a crack, debris
+  // crackling down and a long rumble, driven and into a huge space.
+  explosion: {
+    length: 3,
+    describe: "explosion: bright blast darkening into debris and a long rumble",
+    build(p, L, I) {
+      return {
+        layers: [
+          { name: "blast", source: { type: "noise", color: "white" },
+            filter: { type: "lp", cutoff: [[0, r2(p.range(9000, 14000))], [at(0.15, L), r2(p.range(2000, 3500))], [L, 200]], q: 0.8 },
+            env: [[0, 0], [0.002, 1, -3], [at(L * 0.8, L), 0]], drive: r2(0.4 + 0.4 * I), gain: 0 },
+          { name: "sub", source: { type: "sine", freq: [[0, r2(p.range(70, 90))], [at(0.6, L), r2(p.range(28, 36))]] },
+            env: [[0, 0], [0.003, 1], [at(0.1, L), 1, -3], [at(p.range(1.5, 2.2), L), 0]], drive: r2(0.2 + 0.4 * I), gain: -2 },
+          { name: "crack", source: { type: "noise", color: "white" }, filter: { type: "hp", cutoff: 2000, q: 0.7 },
+            env: [[0, 1, -6], [at(0.06, L), 0]], gain: r2(-8 + 4 * I) },
+          { name: "debris", source: { type: "crackle", density: [[0, r2(3000 + 3000 * I)], [at(L * 0.7, L), 150]], decay: 3 },
+            filter: { type: "bp", cutoff: r2(p.range(1200, 2200)), q: 0.5 },
+            env: [[0, 0], [at(0.05, L), 1, -2], [L, 0]], gain: -8 },
+          { name: "rumble", source: { type: "noise", color: "brown" },
+            filter: { type: "lp", cutoff: [[0, 350], [L, 60]], q: 0.9, slope: 24 },
+            env: [[0, 0], [at(0.05, L), 1, -2], [L, 0]], gain: r2(p.range(-10, -6)) },
+        ],
+        master: [`distort ${r2(0.2 + 0.2 * I)} mix=0.4`, `reverb huge wet=${r2(p.range(0.25, 0.35))} lowcut=150`, "eq lowcut 25",
+          "normalize -6", `gain ${r2(3 + 3 * I)}`, "limit -1 release=200"],
+        tail: 2,
+      };
+    },
+  },
+
+  // Taiko-style drum: a deep membrane that bends down in pitch, the skin's
+  // overtone, a hand slap and a stick tick, in a big hall. Some seeds flam.
+  taiko_hit: {
+    length: 3,
+    describe: "huge war drum: deep bending membrane in a big hall",
+    build(p, L, I) {
+      const f = r2(p.range(65, 95)), flam = p.chance(0.3);
+      const body = (name, off, g) => ({ name, ...(off ? { offset: off } : {}),
+        source: { type: "sine", freq: [[0, r2(f * 1.7)], [0.03, r2(f * 1.05)], [at(0.4, L), f]] },
+        env: [[0, 0], [0.002, 1, -4], [at(p.range(0.8, 1.2), L), 0]], drive: r2(0.3 + 0.3 * I), gain: g });
+      return {
+        layers: [
+          body("body", 0, 0),
+          ...(flam ? [body("flam", r3(p.range(0.02, 0.035)), -8)] : []),
+          { name: "skin", source: { type: "triangle", freq: [[0, r2(f * 3.2)], [0.05, r2(f * 2.2)]] }, env: [[0, 0], [0.001, 1, -5], [at(0.25, L), 0]], gain: -9 },
+          { name: "slap", source: { type: "noise", color: "pink", stereo: false }, filter: { type: "bp", cutoff: r2(p.range(600, 1000)), q: 1 },
+            env: [[0, 0], [0.001, 1, -6], [at(0.07, L), 0]], gain: r2(-8 + 4 * I) },
+          { name: "stick", source: { type: "noise", color: "white", stereo: false }, filter: { type: "hp", cutoff: 3000, q: 0.7 },
+            env: [[0, 1, -8], [at(0.008, L), 0]], gain: -16 },
+        ],
+        master: [`reverb hall wet=${r2(p.range(0.2, 0.3))} size=0.9 lowcut=120`, "eq lowcut 30", "normalize -6", `gain ${r2(3 + 3 * I)}`, "limit -1 release=150"],
+        tail: 2,
+      };
+    },
+  },
+
+  // Heartbeat: lub-dub thumps, faster with intensity (about 60 to 115 bpm).
+  heartbeat: {
+    length: 3,
+    describe: "tense heartbeat: low lub-dub thumps, faster with intensity",
+    build(p, L, I) {
+      const T = r3(60 / (p.range(58, 66) + 50 * I)), gap = r3(Math.max(0.17, T * 0.3)), f = r2(p.range(45, 58));
+      const env = [[0, 0]];
+      for (let t = 0.02; t + gap + 0.14 <= L; t += T) {
+        env.push([r3(t), 0], [r3(t + 0.01), 1, -4], [r3(t + 0.14), 0], [r3(t + gap), 0], [r3(t + gap + 0.01), 0.7, -4], [r3(t + gap + 0.14), 0]);
+      }
+      if (env.length === 1) env.push([0.01, 1, -4], [at(0.14, L), 0]);
+      return {
+        layers: [
+          { name: "thump", source: { type: "sine", freq: f }, env, drive: r2(0.1 + 0.3 * I), gain: 0 },
+          { name: "body", source: { type: "triangle", freq: r2(f * 2) }, filter: { type: "lp", cutoff: 220, q: 0.8 }, env, gain: -8 },
+          { name: "skin", source: { type: "noise", color: "pink", stereo: false }, filter: { type: "lp", cutoff: 180, q: 0.8 }, env, gain: -8 },
+        ],
+        master: ["reverb room wet=0.1 lowcut=100", "eq lowcut 25", "normalize -1"],
+        tail: 0.4,
+      };
+    },
+  },
+
+  // Horror stinger: a screeching cluster of wobbling high saws a semitone
+  // apart, a sub hit, a metal scrape and a crack. The jump scare.
+  horror_stinger: {
+    length: 3,
+    describe: "jump-scare stinger: screeching string cluster over a sub hit",
+    build(p, L, I) {
+      const b = r2(p.range(650, 1000)), wobble = (f) => {
+        const pts = [];
+        for (let t = 0; t <= L; t += 0.05) pts.push([r3(t), r2(f * (1 + p.range(-0.008, 0.008) * (1 + 2 * I)))]);
+        return pts;
+      };
+      const env = [[0, 0], [0.012, 1, -2], [at(L * 0.6, L), 0.5, -2], [L, 0]];
+      return {
+        layers: [
+          ...[0, 1, 3, 4].map((s, i) => ({ name: `screech ${i + 1}`, source: { type: "saw", freq: wobble(semi(b, s)) },
+            filter: [{ type: "hp", cutoff: 500, q: 0.7 }, { type: "lp", cutoff: r2(4000 + 4000 * I), q: 1 }],
+            env, pan: r2((i - 1.5) * 0.4), gain: -4 })),
+          { name: "sub", source: { type: "sine", freq: [[0, r2(p.range(65, 80))], [at(0.5, L), r2(p.range(32, 38))]] },
+            env: [[0, 0], [0.002, 1, -3], [at(1.5, L), 0]], drive: r2(0.3 + 0.3 * I), gain: 0 },
+          { name: "scrape", source: { type: "metallic", freq: r2(p.range(180, 300)) },
+            filter: { type: "bp", cutoff: [[0, 1500], [L, 4000]], q: 2 }, env: [[0, 0], [0.005, 1, -2], [at(L * 0.7, L), 0]], gain: -14 },
+          { name: "crack", source: { type: "noise", color: "white" }, filter: { type: "bp", cutoff: 2000, q: 0.8 },
+            env: [[0, 1, -6], [at(0.08, L), 0]], gain: -6 },
+        ],
+        master: [`distort ${r2(0.15 + 0.2 * I)} mix=0.3`, `reverb huge wet=${r2(p.range(0.3, 0.4))} lowcut=200`, "eq lowcut 30", "normalize -1"],
+        tail: 2,
+      };
+    },
+  },
+
+  // Ticking clock: alternating tick and tock with a low pulse under every beat.
+  // Faster with intensity (60 to 120 beats a minute).
+  ticking_clock: {
+    length: 4,
+    describe: "countdown clock: tick-tock with a low pulse, faster with intensity",
+    build(p, L, I) {
+      const T = r3(60 / ((60 + 60 * I) * p.range(0.97, 1.03)));
+      const tick = [[0, 0]], tock = [[0, 0]], all = [[0, 0]], pulse = [[0, 0]];
+      let k = 0;
+      for (let t = 0.01; t + 0.15 <= L; t += T, k++) {
+        const g = k % 2 ? tock : tick;
+        g.push([r3(t), 0], [r3(t + 0.0005), 1, -8], [r3(t + 0.03), 0]);
+        all.push([r3(t), 0], [r3(t + 0.0005), 1, -8], [r3(t + 0.02), 0]);
+        pulse.push([r3(t), 0], [r3(t + 0.003), 1, -4], [r3(t + 0.15), 0]);
+      }
+      if (tick.length === 1) { tick.push([0.0105, 1, -8], [at(0.04, L), 0]); all.push(...tick.slice(1)); pulse.push(...tick.slice(1)); }
+      if (tock.length === 1) tock.push([0, 0]);
+      const hi = r2(p.range(3000, 4200));
+      return {
+        layers: [
+          { name: "tick", source: { type: "noise", color: "white", stereo: false }, filter: { type: "bp", cutoff: hi, q: 3 }, env: tick, pan: 0.15, gain: 0 },
+          { name: "tock", source: { type: "noise", color: "white", stereo: false }, filter: { type: "bp", cutoff: r2(hi * 0.7), q: 3 }, env: tock, pan: -0.15, gain: -2 },
+          { name: "wood", source: { type: "sine", freq: r2(p.range(1500, 2200)) }, env: all, gain: -12 },
+          { name: "pulse", source: { type: "sine", freq: r2(p.range(45, 60)) }, env: pulse, gain: r2(-10 + 6 * I) },
+        ],
+        master: ["reverb room wet=0.15 lowcut=300", "normalize -1"],
+        tail: 0.5,
+      };
+    },
+  },
+
+  // Power down: a machine dying. A relay clunk, then saw and square whine
+  // sliding down to almost nothing while the filter closes.
+  power_down: {
+    length: 2,
+    describe: "machine power-down: clunk, then a whine sliding down to nothing",
+    build(p, L, I) {
+      const f0 = r2(p.range(300, 550)), end = at(L * 0.9, L);
+      const env = [[0, 0], [0.01, 1], [at(L * 0.6, L), 0.8, -2], [L, 0]];
+      return {
+        layers: [
+          { name: "whine", source: { type: "saw", freq: [[0, f0], [end, 25]] }, filter: { type: "lp", cutoff: [[0, r2(3000 + 3000 * I)], [L, 150]], q: 2 }, env, gain: 0 },
+          { name: "hollow", source: { type: "square", freq: [[0, r2(f0 / 2)], [end, 15]] }, filter: { type: "lp", cutoff: [[0, 2000], [L, 100]], q: 1 }, env, gain: -6 },
+          { name: "hum", source: { type: "sine", freq: [[0, 120], [end, 40]] }, env, gain: -12 },
+          { name: "clunk", source: { type: "noise", color: "pink", stereo: false }, filter: { type: "bp", cutoff: 1500, q: 1.2 }, env: [[0, 1, -6], [at(0.04, L), 0]], gain: -6 },
+          { name: "thud", source: { type: "sine", freq: [[0, 180], [0.05, 90]] }, env: [[0, 0], [0.002, 1, -5], [at(0.12, L), 0]], gain: -8 },
+        ],
+        master: ["reverb room wet=0.15 lowcut=200", "normalize -1"],
+        tail: 0.5,
+      };
+    },
+  },
+
+  // Magic sparkle: high bell notes from a pentatonic scale scattered in time,
+  // glittering grains on top, chorus and a long shine.
+  magic_sparkle: {
+    length: 2,
+    describe: "magic spell / sparkle: scattered bell notes and glitter in a long shine",
+    build(p, L, I) {
+      const base = p.pick([523.25, 587.33, 659.25, 698.46]), scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+      const n = 5 + Math.round(3 * I), span = L * 0.6;
+      const times = Array.from({ length: n }, (_, i) => (i === 0 ? 0 : r3(p.range(0, span)))).sort((a, b) => a - b);
+      const ratio = p.pick([3, 3.5, 4]);
+      return {
+        layers: [
+          ...times.map((t, i) => ({ name: `bell ${i + 1}`, ...(t ? { offset: t } : {}),
+            source: { type: "fm", freq: semi(base, p.pick(scale)), ratio, index: [[0, r2(1.5 + I)], [0.6, 0.1]] },
+            env: [[0, 0], [0.002, 1, -5], [at(0.7, L), 0]], pan: r2(p.range(-0.7, 0.7)), gain: r2(-3 - p.range(0, 4)) })),
+          { name: "glitter", source: { type: "crackle", density: r2(60 + 100 * I), decay: 6 }, filter: { type: "hp", cutoff: 6000, q: 0.7 },
+            env: [[0, 0], [at(0.05, L), 1, -1], [L, 0]], gain: -12 },
+          { name: "air", source: { type: "noise", color: "white" }, filter: { type: "hp", cutoff: 7000, q: 0.7 }, am: { rate: 12, depth: 0.5 },
+            env: [[0, 0, 2], [at(span, L), 1, -2], [L, 0]], gain: -22 },
+        ],
+        master: ["chorus 0.35", `reverb hall wet=${r2(p.range(0.3, 0.4))} lowcut=400`, "normalize -1"],
+        tail: 2,
+      };
+    },
+  },
+
+  // Sword draw: a blade scraping out of its sheath (rising noise and metal),
+  // then a bright ringing "shing".
+  sword_draw: {
+    length: 1.5,
+    describe: "sword drawn from its sheath: rising metal scrape into a bright ring",
+    build(p, L, I) {
+      const s = at(Math.min(p.range(0.35, 0.5), L * 0.4), L), f = r2(p.range(1800, 2600)), m = r2(p.range(400, 600));
+      const scrapeEnv = [[0, 0], [at(0.04, L), 1], [s, 0.9], [at(s + 0.04, L), 0]];
+      return {
+        layers: [
+          { name: "scrape", source: { type: "noise", color: "white" },
+            filter: { type: "bp", cutoff: [[0, 1800], [s, r2(p.range(5000, 7000))]], q: r2(3 + 2 * I) }, env: scrapeEnv, gain: -4 },
+          { name: "blade", source: { type: "metallic", freq: [[0, m], [s, r2(m * 1.3)]] }, filter: { type: "hp", cutoff: 3000, q: 0.7 }, env: scrapeEnv, gain: -10 },
+          { name: "shing", offset: s, source: { type: "noise", color: "white" }, filter: { type: "hp", cutoff: 5000, q: 0.7 },
+            env: [[0, 0], [0.002, 1, -6], [0.15, 0]], gain: r2(-8 + 4 * I) },
+          { name: "ring", offset: s, source: { type: "sine", freq: f }, am: { rate: r2(p.range(4, 7)), depth: 0.25 },
+            env: [[0, 0], [0.003, 1, -3], [at(L - s, L), 0]], gain: -4 },
+          { name: "ring 2", offset: s, source: { type: "sine", freq: r2(f * 2.32) }, env: [[0, 0], [0.003, 1, -4], [at((L - s) * 0.6, L), 0]], gain: -12 },
+        ],
+        master: ["reverb plate wet=0.2 lowcut=800", "normalize -1"],
+        tail: 1,
+      };
+    },
+  },
+
+  // Transition swell: a chord and noise that grow louder and brighter, then cut.
+  // No pitch climb (that's the riser): a scene-change lift.
+  transition_swell: {
+    length: 3,
+    describe: "scene-change swell: a chord and air growing in, then cut",
+    build(p, L, I) {
+      const f = p.pick([110, 123.47, 130.81, 146.83]), end = r3(L * 0.92);
+      const env = [[0, 0, 2.5], [end, 1, -3], [L, 0]];
+      const open = [[0, 300], [end, r2(2500 + 3000 * I)]];
+      return {
+        layers: [
+          { name: "chord", source: { type: "supersaw", freq: f, voices: 7, detune: 18, spread: 0.8 }, filter: { type: "lp", cutoff: open, q: 1 }, env, gain: 0 },
+          { name: "fifth", source: { type: "supersaw", freq: r2(f * 1.5), voices: 5, detune: 18, spread: 0.8 }, filter: { type: "lp", cutoff: open, q: 1 }, env, gain: -5 },
+          { name: "air", source: { type: "noise", color: "pink" }, filter: { type: "bp", cutoff: [[0, 500], [end, 5000]], q: 1.2 }, env, gain: -8 },
+          { name: "sub", source: { type: "sine", freq: r2(f / 2) }, env, gain: -10 },
+        ],
+        master: [`reverb huge wet=${r2(p.range(0.3, 0.4))} lowcut=200`, "normalize -1"],
+        tail: 2,
+      };
+    },
+  },
 };
+
+// Game presets (UI, footsteps, foley) live in recipes/game.js: same contract, group "game".
+Object.assign(PRESETS, require("./game").PRESETS);
 
 // Clamp a time to the sound length (presets keep their shapes when "length" is short).
 function at(t, L) { return r3(Math.max(0, Math.min(L, t))); }
@@ -480,7 +717,7 @@ function build(name, seed, opts = {}) {
   const preset = PRESETS[name];
   if (!preset) return null;
   const length = opts.length !== undefined ? +opts.length : preset.length;
-  if (!(length > 0.1 && length <= 60)) throw new Error("--length must be between 0.1 and 60 seconds");
+  if (!(length >= 0.02 && length <= 60)) throw new Error("--length must be between 0.02 and 60 seconds");
   const intensity = Math.max(0, Math.min(1, opts.intensity !== undefined ? +opts.intensity : 0.6));
   const p = picker(mulberry32(seed));
   const body = preset.build(p, length, intensity);

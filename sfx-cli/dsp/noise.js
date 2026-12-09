@@ -51,4 +51,26 @@ function noise(n, color, stereo, seedL, seedR) {
   return { L, R };
 }
 
-module.exports = { noise, COLORS: Object.keys(COLORS) };
+// Crackle: sparse random grains, each a tiny burst of noise that dies away in
+// "decay" ms. Mostly small grains with the odd loud one. Gravel, snow, splinters,
+// leaves, fire. density: grains per second (per-sample array). stereo: each grain
+// lands at a random place between left and right.
+function crackle(n, rate, density, decayMs, stereo, rand) {
+  const L = new Float64Array(n), R = stereo ? new Float64Array(n) : L;
+  const k = Math.exp(-1 / Math.max(1, decayMs * 0.001 * rate));
+  let eL = 0, eR = 0;
+  for (let i = 0; i < n; i++) {
+    if (rand() < density[i] / rate) {
+      const a = 0.15 + 0.85 * Math.pow(rand(), 2);
+      if (stereo) {
+        const q = rand();
+        eL = Math.max(eL, a * Math.sqrt(1 - q)); eR = Math.max(eR, a * Math.sqrt(q));
+      } else eL = Math.max(eL, a);
+    }
+    L[i] = (rand() * 2 - 1) * eL; eL *= k;
+    if (stereo) { R[i] = (rand() * 2 - 1) * eR; eR *= k; }
+  }
+  return { L, R };
+}
+
+module.exports = { noise, crackle, COLORS: Object.keys(COLORS) };

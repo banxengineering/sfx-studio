@@ -40,11 +40,25 @@ not in the address bar.
 
 48 kHz 24-bit stereo, layered synthesis, every seed different:
 sub_boom, impact_hit, braam, whoosh, cymbal_crash, reverse_cymbal, riser_noise, riser_synth,
-riser_shepard (endless-rise illusion), downlifter, tension_drone, glitch_stutter.
+riser_shepard (endless-rise illusion), downlifter, tension_drone, glitch_stutter, explosion,
+taiko_hit, heartbeat, horror_stinger, ticking_clock, power_down, magic_sparkle, sword_draw,
+transition_swell.
+
+## Game presets
+
+Same engine, made for gameplay and menus. Each seed is another take, so a few seeds of a
+footstep make a round-robin set. Intensity: soft walk (0) to heavy run (1).
+
+- Menu / UI: ui_click, ui_hover, ui_confirm, ui_back, ui_error, ui_notify, ui_swipe,
+  item_pickup, level_up
+- Footsteps: footstep_dirt, footstep_grass, footstep_gravel, footstep_snow, footstep_stone,
+  footstep_wood, footstep_metal
+- Foley: chop_wood, knife_slice, knife_chop, sword_swing, punch_hit, body_fall
 
 ```
 node sfx-cli/sfx.js gen impact_hit --seed 3 --intensity 0.9 -o hit.wav --play
 node sfx-cli/sfx.js gen riser_shepard --length 8 --pitch -3 -o riser.wav
+node sfx-cli/sfx.js gen footstep_gravel --count 5 -o steps/gravel.wav   # 5 takes
 node sfx-cli/sfx.js presets     # all presets with a one-line description
 ```
 

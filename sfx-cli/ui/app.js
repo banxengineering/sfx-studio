@@ -77,7 +77,7 @@ const RETRO_LABELS = {
 const RETRO_NICE = { pickupCoin: "Coin", laserShoot: "Laser", explosion: "Explosion", powerUp: "Power-up",
   hitHurt: "Hit / hurt", jump: "Jump", blipSelect: "Blip / select", synth: "Synth", tone: "Tone", click: "Click", random: "Random" };
 const WAVE_NAMES = ["square", "saw", "sine", "noise"];
-const niceName = (s) => RETRO_NICE[s] || s.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const niceName = (s) => RETRO_NICE[s] || s.replace(/_/g, " ").replace(/^ui /, "UI ").replace(/^\w/, (c) => c.toUpperCase());
 
 // ---------- state ----------
 let META = null;
@@ -527,7 +527,7 @@ function buildSoundControls() {
   $("retro-tools").hidden = state.engine !== "retro";
   if (state.engine === "cinematic") {
     const p = META.cinematic.find((c) => c.name === state.preset);
-    row.append(makeKnob({ label: "Length", min: 0.5, max: 20, value: state.length, def: p.length, log: true, unit: "s",
+    row.append(makeKnob({ label: "Length", min: 0.05, max: 20, value: state.length, def: p.length, log: true, unit: "s",
       onInput: (v) => { state.length = +v.toFixed(2); scheduleRender({ delay: 250, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
     row.append(makeKnob({ label: "Intensity", min: 0, max: 1, value: state.intensity, def: 0.6,
       onInput: (v) => { state.intensity = +v.toFixed(3); scheduleRender({ delay: 250, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
@@ -792,9 +792,9 @@ function selectPreset(engine, name, { seed } = {}) {
 
 function syncAll() {
   document.querySelectorAll(".preset-list li").forEach((li) => li.classList.toggle("on", li.dataset.name === state.preset));
-  $("engine-tag").textContent = state.engine === "cinematic" ? "cinematic · 48 kHz stereo" : "retro · jsfxr";
-  $("title").textContent = niceName(state.preset);
   const c = META.cinematic.find((x) => x.name === state.preset);
+  $("engine-tag").textContent = c ? `${c.group === "game" ? "game" : "cinematic"} · 48 kHz stereo` : "retro · jsfxr";
+  $("title").textContent = niceName(state.preset);
   $("describe").textContent = c ? c.describe : "8-bit game sound. Shape it with the knobs, or mutate for variations.";
   $("seed").value = state.seed;
   $("reverse").classList.toggle("on", state.reverse);
@@ -832,7 +832,8 @@ async function init() {
       $(id).append(li);
     }
   };
-  fill("list-cinematic", META.cinematic, "cinematic");
+  fill("list-cinematic", META.cinematic.filter((c) => c.group !== "game"), "cinematic");
+  fill("list-game", META.cinematic.filter((c) => c.group === "game"), "cinematic");
   fill("list-retro", META.retro, "retro");
   $("export-dir").value = META.exportDir;
   buildFxMenu();

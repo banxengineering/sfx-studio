@@ -132,7 +132,7 @@ Usage:
 
 Retro presets: ${PRESETS.join(", ")}
          (aliases: ${Object.keys(ALIASES).join(", ")})
-Cinematic presets: ${cinematic.names.join(", ")}
+Cinematic and game presets (48 kHz stereo layer engine): ${cinematic.names.join(", ")}
 
 Options:
   -o, --out PATH     output .wav path or folder. Use {n} for numbering with --count.
@@ -167,8 +167,10 @@ function main() {
 
   if (cmd === "presets") {
     console.log("retro:\n  " + PRESETS.join("\n  "));
-    console.log("cinematic:");
-    for (const [k, v] of Object.entries(cinematic.PRESETS)) console.log("  " + k.padEnd(16) + v.describe);
+    for (const g of ["cinematic", "game"]) {
+      console.log(g + ":");
+      for (const [k, v] of Object.entries(cinematic.PRESETS)) if ((v.group || "cinematic") === g) console.log("  " + k.padEnd(18) + v.describe);
+    }
     return;
   }
   if (cmd === "params") {

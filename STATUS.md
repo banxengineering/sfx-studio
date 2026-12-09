@@ -1,6 +1,36 @@
 # Status
 
-## START HERE (handoff 2026-12-09, end of fifth session)
+## START HERE (2026-12-09, sixth session: game + more cinematic presets)
+
+Rudy asked: "we need more cinematic options... and think about games: menu clicks, game errors,
+footsteps, chopping, cutting". Built, committed locally, **nothing pushed**. He has not heard any of it yet.
+
+- **New "Game" group** (own sidebar list, `recipes/game.js`, `group: "game"`, merged into cinematic PRESETS):
+  ui_click, ui_hover, ui_confirm, ui_back, ui_error (seed picks double buzz or low "dun-dun"), ui_notify,
+  ui_swipe, item_pickup, level_up; footstep_dirt/grass/gravel/snow/stone/wood/metal (heel + toe + thump +
+  surface texture; intensity = walk..run; each seed = a round-robin take); chop_wood, knife_slice, knife_chop,
+  sword_swing, punch_hit, body_fall.
+- **9 more cinematic**: explosion, taiko_hit, heartbeat, horror_stinger, ticking_clock, power_down,
+  magic_sparkle, sword_draw, transition_swell (was on the PLAN list).
+- **New source `crackle`** (dsp/noise.js): sparse noise grains, `density` (grains/s, curve), `decay` (ms),
+  `stereo`. Used for gravel, snow, splinters, debris, glitter. Not in the "+ Add layer" menu yet.
+- Min length 0.02 s (was 0.1) so clicks can be 80 ms; UI Length knob now goes down to 0.05 s.
+- UI: "UI click" naming, engine tag says "game" for game presets. CLI `presets` lists groups.
+- Checked: all 31 new presets x 11 cases (5 seeds, length 0.15/10, intensity 0/1, pitch +-12): no errors,
+  NaN, clipping or DC; loudness steady across seeds. Old presets byte-identical. npm test passes.
+  Playwright: Game list loads (22), presets switch, no page errors.
+- Test takes: `test-platformer/audio/game/` (footsteps 4 takes, others 2) and new ones in
+  `test-platformer/audio/cinematic/`.
+- Tuning was by numbers only (Claude can't hear). Footstep thump lowered on grass/gravel/snow/stone so the
+  texture leads. Expect Rudy's verdicts to drive the next round.
+
+### Next steps
+1. Rudy listens (UI: restart `node sfx-cli/sfx.js ui`, or the WAVs above) and gives verdicts.
+2. Tune from verdicts. Ideas not built: door open/creak, glass break, water splash, fire loop, hurt/damage,
+   coin (non-retro), crackle in "+ Add layer".
+3. Then the older list below (sample layer, analyze, sfx skill update).
+
+## Earlier handoff (2026-12-09, end of fifth session)
 
 All committed locally, **nothing pushed** (push only when Rudy says so).
 
