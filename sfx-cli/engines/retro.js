@@ -1,10 +1,10 @@
 "use strict";
-// Retro engine: jsfxr (../../jsfxr/sfxr.js) wrapped with seeds, parameter
+// Retro engine: jsfxr (npm package "jsfxr") wrapped with seeds, parameter
 // clamping, automatic fixes and an optional effects chain. Shared by the CLI
 // (sfx.js) and the local UI (ui/server.js). Errors are thrown, never printed.
 
 const fs = require("fs");
-const jsfxr = require("../../jsfxr/sfxr.js");
+const jsfxr = require("jsfxr");
 const { Params, SoundEffect } = jsfxr;
 const mixdsp = require("../dsp/mix");
 const wav = require("../dsp/wav");
