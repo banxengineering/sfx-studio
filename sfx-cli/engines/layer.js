@@ -125,7 +125,8 @@ function runMaster(ops, L, R, rate, notes) {
   const steps = fx.parse(ops);
   const out = fx.run(steps, L, R, rate);
   const total = L.length;
-  const fit = (x) => { if (x.length === total) return x; const y = new Float64Array(total); y.set(x.subarray(0, total)); return y; };
+  // Shorter output is padded back; longer output (a "pad" after a reverse, so a reverb has room) is kept.
+  const fit = (x) => { if (x.length >= total) return x; const y = new Float64Array(total); y.set(x); return y; };
   const res = { L: fit(out.L), R: fit(out.R === out.L ? Float64Array.from(out.L) : out.R) };
   const last = steps.length ? steps[steps.length - 1].name : null;
   return { ...res, leveled: steps.some((s) => fx.LEVEL_OPS.has(s.name)) && fx.LEVEL_OPS.has(last) };
@@ -197,7 +198,18 @@ function addMasterFx(recipe, chain) {
   // Give added reverb/delay room to ring out instead of cutting them at "length".
   const t = fx.tailSeconds(steps);
   if (t > 0) recipe.tail = Math.round(Math.max(recipe.tail || 0, t) * 100) / 100;
+  roomAfterReverse(master);
   return recipe;
+}
+
+// After a "reverse" the sound ends right at the end of the buffer (the tail room moved to the front),
+// so a reverb or delay that comes later would be cut off. Put silence after the last reverse for them.
+function roomAfterReverse(master) {
+  const names = master.map((x) => String(x).trim().split(/\s+/)[0]);
+  const last = names.lastIndexOf("reverse");
+  if (last < 0 || names[last + 1] === "pad") return;
+  const t = fx.tailSeconds(fx.parse(master.slice(last + 1)));
+  if (t > 0) master.splice(last + 1, 0, `pad ${Math.round(t * 100) / 100}`);
 }
 
 module.exports = { renderRecipe, addMasterFx, SOURCE_TYPES };
