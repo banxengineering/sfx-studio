@@ -593,22 +593,22 @@ function buildLayers() {
 
 // Sources for "+ Add layer", with starting values (the server turns them into a recipe layer).
 const ADD_SOURCES = [
-  { label: "Sine", hint: "pure tone, subs", spec: { type: "sine", freq: 55, filter: "off" } },
-  { label: "Triangle", hint: "soft tone", spec: { type: "triangle", freq: 110, filter: "off" } },
-  { label: "Saw", hint: "bright and buzzy", spec: { type: "saw", freq: 110, filter: "lp", cutoff: 1500 } },
-  { label: "Square", hint: "hollow, retro", spec: { type: "square", freq: 110, filter: "lp", cutoff: 2000 } },
-  { label: "Supersaw", hint: "wide detuned saws", spec: { type: "supersaw", freq: 110, filter: "lp", cutoff: 3000 } },
-  { label: "FM", hint: "bell, metal or brass tone", spec: { type: "fm", freq: 110, filter: "off" } },
-  { label: "Metallic", hint: "cymbal and bell source", spec: { type: "metallic", freq: 400, filter: "hp", cutoff: 5000 } },
-  { label: "Shepard", hint: "endless rise (glide = how far)", spec: { type: "shepard", freq: 40, glide: 24, filter: "off" } },
-  { label: "White noise", hint: "hiss, air, sweeps", spec: { type: "noise", color: "white", filter: "bp", cutoff: 2000 } },
-  { label: "Pink noise", hint: "softer noise, whooshes", spec: { type: "noise", color: "pink", filter: "lp", cutoff: 4000 } },
-  { label: "Brown noise", hint: "rumble", spec: { type: "noise", color: "brown", filter: "lp", cutoff: 400 } },
-  { label: "Crackle", hint: "grit, fire, gravel, debris (freq = grains/s)", spec: { type: "crackle", freq: 800, filter: "bp", cutoff: 3000 } },
+  { group: "Tones", label: "Sine", hint: "pure tone, subs", spec: { type: "sine", freq: 55, filter: "off" } },
+  { group: "Tones", label: "Triangle", hint: "soft tone", spec: { type: "triangle", freq: 110, filter: "off" } },
+  { group: "Tones", label: "Saw", hint: "bright and buzzy", spec: { type: "saw", freq: 110, filter: "lp", cutoff: 1500 } },
+  { group: "Tones", label: "Square", hint: "hollow, retro", spec: { type: "square", freq: 110, filter: "lp", cutoff: 2000 } },
+  { group: "Tones", label: "Supersaw", hint: "wide detuned saws", spec: { type: "supersaw", freq: 110, filter: "lp", cutoff: 3000 } },
+  { group: "Tones", label: "FM", hint: "bell, metal or brass tone", spec: { type: "fm", freq: 110, filter: "off" } },
+  { group: "Tones", label: "Metallic", hint: "cymbal and bell source", spec: { type: "metallic", freq: 400, filter: "hp", cutoff: 5000 } },
+  { group: "Tones", label: "Shepard", hint: "endless rise (glide = how far)", spec: { type: "shepard", freq: 40, glide: 24, filter: "off" } },
+  { group: "Noise", label: "White", name: "white noise", hint: "hiss, air, sweeps", spec: { type: "noise", color: "white", filter: "bp", cutoff: 2000 } },
+  { group: "Noise", label: "Pink", name: "pink noise", hint: "softer noise, whooshes", spec: { type: "noise", color: "pink", filter: "lp", cutoff: 4000 } },
+  { group: "Noise", label: "Brown", name: "brown noise", hint: "rumble", spec: { type: "noise", color: "brown", filter: "lp", cutoff: 400 } },
+  { group: "Noise", label: "Crackle", hint: "grit, fire, gravel, debris (freq = grains/s)", spec: { type: "crackle", freq: 800, filter: "bp", cutoff: 3000 } },
 ];
 
 function addLayer(src) {
-  const base = "+" + src.label.toLowerCase();
+  const base = "+" + (src.name || src.label).toLowerCase();
   const taken = new Set([...(current && current.info.recipe ? current.info.recipe.layers.map((l) => l.name) : []), ...state.added.map((a) => a.name)]);
   let name = base;
   for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
@@ -961,11 +961,18 @@ async function init() {
   $("clear-history").onclick = clearHistory;
   $("layers-reset").onclick = resetLayers;
   const lmenu = $("layer-menu");
+  // Compact: a small heading per group, short labels in a two-column grid, the hint as a tooltip.
+  let grid, group;
   for (const src of ADD_SOURCES) {
+    if (src.group !== group) {
+      group = src.group;
+      lmenu.append(el("div", "menu-head", group));
+      grid = lmenu.appendChild(el("div", "menu-grid"));
+    }
     const b = el("button", null, src.label);
-    b.append(el("small", null, src.hint));
+    b.title = src.hint;
     b.onclick = () => { lmenu.hidden = true; addLayer(src); };
-    lmenu.append(b);
+    grid.append(b);
   }
   $("add-layer").onclick = (e) => { e.stopPropagation(); lmenu.hidden = !lmenu.hidden; };
   document.addEventListener("click", (e) => { if (!lmenu.contains(e.target)) lmenu.hidden = true; });

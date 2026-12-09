@@ -278,7 +278,10 @@ kbd + kbd { margin-left: 2px; }
 .knob-gap { width: 62px; }
 .btn.accent-line { border-color: var(--accent-2); color: var(--accent); }
 .btn.accent-line:hover { background: #2d2516; }
-#layer-menu { top: 34px; }
+#layer-menu { top: 34px; width: 200px; max-height: none; padding: 4px 6px 6px; }
+#layer-menu .menu-head { color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; padding: 6px 4px 2px; }
+#layer-menu .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 2px; }
+#layer-menu .menu-grid button { padding: 4px 8px; font-size: 12px; border-radius: 6px; }
 .layer-group { border: 1px solid #4a3a22; border-radius: 10px; background: #17140f; }
 .layer-group .layer { border: 0; background: none; }
 .layer.added .layer-name b { color: var(--accent); display: flex; align-items: center; gap: 4px; }
