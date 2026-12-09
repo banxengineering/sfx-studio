@@ -47,6 +47,17 @@ kbd {
 }
 kbd + kbd { margin-left: 2px; }
 
+.top-right { display: flex; align-items: center; gap: 18px; }
+.about-wrap { position: relative; }
+.menu.about { top: 36px; width: 250px; padding: 10px; }
+.menu.about p { margin: 2px 6px 10px; color: var(--muted); font-size: 12px; }
+.menu.about p b { color: var(--text); font-size: 13px; }
+.menu.about a {
+  display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 8px; color: var(--text); text-decoration: none;
+}
+.menu.about a:hover { background: #262b33; color: var(--accent); }
+.menu.about a span { color: var(--dim); }
+
 /* ---------- layout ---------- */
 .layout {
   display: grid; grid-template-columns: 240px minmax(0, 1fr) 340px;

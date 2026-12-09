@@ -53,6 +53,10 @@ const FX_SPECS = {
     { k: "release", min: 10, max: 1000, def: 120, log: true, unit: "ms", step: 1 }] },
   pitch: { label: "Pitch", hint: "tape-style up or down", params: [
     { k: "semitones", label: "semis", pos: true, min: -24, max: 24, def: -5, step: 0.5, unit: "st" }] },
+  autopan: { label: "Auto-pan", hint: "moves the sound left and right", params: [
+    { k: "rate", pos: true, min: 0.05, max: 10, def: 0.5, log: true, unit: "Hz" },
+    { k: "depth", min: 0, max: 1, def: 1 },
+    { k: "sweep", flag: true, def: false, label: "one sweep" }] },
   width: { label: "Stereo width", hint: "mono to extra wide", params: [
     { k: "amount", pos: true, min: 0, max: 2, def: 1.5 }] },
   fade: { label: "Fade", hint: "fade in or out", params: [
@@ -77,7 +81,7 @@ const niceName = (s) => RETRO_NICE[s] || s.replace(/_/g, " ").replace(/^\w/, (c)
 
 // ---------- state ----------
 let META = null;
-const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, pitch: 0, reverse: false, params: null, fx: [] };
+const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, pitch: 0, reverse: false, fadeIn: 0, fadeOut: 0, params: null, fx: [] };
 let current = null;      // { buffer, info, wavB64, snapshot }
 const history = [];      // [{ snapshot, buffer, info, wavB64, at }]
 let actx = null, source = null, playStart = 0, rafId = 0;
@@ -85,7 +89,9 @@ let renderSeq = 0, renderTimer = 0, playAfter = false, nextTransient = false;
 
 const snapshot = () => JSON.parse(JSON.stringify(state));
 // The Reverse button adds "reverse" after every effect card.
-const fxChain = () => [...state.fx.filter((f) => f.on).map(fxText), ...(state.reverse ? ["reverse"] : [])].join(", ");
+// The Reverse button and the fade knobs add their steps after every effect card.
+const fxChain = () => [...state.fx.filter((f) => f.on).map(fxText), ...(state.reverse ? ["reverse"] : []),
+  ...(state.fadeIn > 0 ? [`fade in ${fmtNum(state.fadeIn, 0)}`] : []), ...(state.fadeOut > 0 ? [`fade out ${fmtNum(state.fadeOut, 0)}`] : [])].join(", ");
 
 function fmtNum(v, step) {
   if (step >= 1) return String(Math.round(v));
@@ -493,6 +499,13 @@ function makeSeg(options, value, onPick, small) {
 }
 
 // ---------- sound controls ----------
+function fadeKnobs(row) {
+  row.append(makeKnob({ label: "Fade in", min: 0, max: 4, value: state.fadeIn, def: 0, step: 0.01, unit: "s",
+    onInput: (v) => { state.fadeIn = v; scheduleRender({ delay: 220, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
+  row.append(makeKnob({ label: "Fade out", min: 0, max: 4, value: state.fadeOut, def: 0, step: 0.01, unit: "s",
+    onInput: (v) => { state.fadeOut = v; scheduleRender({ delay: 220, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
+}
+
 function buildSoundControls() {
   const row = $("sound-knobs");
   row.innerHTML = "";
@@ -505,6 +518,7 @@ function buildSoundControls() {
       onInput: (v) => { state.intensity = +v.toFixed(3); scheduleRender({ delay: 250, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
     row.append(makeKnob({ label: "Pitch", min: -24, max: 24, value: state.pitch, def: 0, step: 0.5, unit: "st", signed: true,
       onInput: (v) => { state.pitch = v; scheduleRender({ delay: 250, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
+    fadeKnobs(row);
   } else buildRetroKnobs();
 }
 
@@ -519,6 +533,7 @@ function buildRetroKnobs() {
       signed: k.signed, onInput: (v) => { state.params = { ...state.params, [k.key]: +v.toFixed(4) }; scheduleRender({ delay: 180, transient: true }); },
       onCommit: () => scheduleRender({ play: true }) }));
   }
+  fadeKnobs(row);
   const seg = $("wave-type");
   seg.replaceWith(Object.assign(makeSeg(WAVE_NAMES, WAVE_NAMES[state.params.wave_type] || "square", (w) => {
     state.params = { ...state.params, wave_type: WAVE_NAMES.indexOf(w) }; scheduleRender({ delay: 0, play: true });
@@ -671,6 +686,9 @@ async function init() {
   $("mutate").onclick = () => { stop(); playAfter = true; doRender({ mutate: true, mutateSeed: Math.floor(Math.random() * 1e9) }); };
   $("export").onclick = exportNow;
   $("clear-history").onclick = clearHistory;
+  const about = $("about-menu");
+  $("about-btn").onclick = (e) => { e.stopPropagation(); about.hidden = !about.hidden; $("about-btn").setAttribute("aria-expanded", !about.hidden); };
+  document.addEventListener("click", (e) => { if (!about.contains(e.target)) { about.hidden = true; $("about-btn").setAttribute("aria-expanded", "false"); } });
   $("reverse").onclick = () => {
     state.reverse = !state.reverse;
     $("reverse").classList.toggle("on", state.reverse);
@@ -692,6 +710,7 @@ async function init() {
   const [hp, hs, hfx] = location.hash.slice(1).split("/").map(decodeURIComponent);
   if (hfx) {
     const items = hfx.split(",").map((x) => x.trim());
+    for (let m; items.length && (m = items[items.length - 1].match(/^fade (in|out) ([\d.]+)$/));) { state[m[1] === "in" ? "fadeIn" : "fadeOut"] = +m[2]; items.pop(); }
     if (items[items.length - 1] === "reverse") { state.reverse = true; items.pop(); }
     state.fx = parseChain(items.join(", "));
   }

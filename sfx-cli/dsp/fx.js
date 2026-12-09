@@ -307,6 +307,21 @@ function width(L, R, rate, pos) {
   return { L: oL, R: oR };
 }
 
+// autopan <rate Hz> depth=0..1 [sweep]: moves the sound between the speakers with an
+// equal-power balance. sweep = one pass from left to right over the whole sound (rate ignored);
+// a negative depth with sweep goes right to left.
+function autopan(L, R, rate, pos, kv) {
+  const hz = num(pos[0], 0.5, "autopan rate"), depth = clamp(num(kv.depth, 1, "autopan depth"), -1, 1);
+  const n = L.length, oL = new Float64Array(n), oR = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = kv.sweep ? depth * (n > 1 ? (2 * i) / (n - 1) - 1 : 0) : depth * Math.sin(2 * Math.PI * hz * i / rate);
+    const a = (p + 1) * Math.PI / 4;
+    oL[i] = L[i] * Math.cos(a) * Math.SQRT2;
+    oR[i] = R[i] * Math.sin(a) * Math.SQRT2;
+  }
+  return { L: oL, R: oR };
+}
+
 function gain(L, R, rate, pos) {
   const g = mix.dbToGain(num(pos[0], 0, "gain dB"));
   return { L: L.map((v) => v * g), R: L === R ? null : R.map((v) => v * g) };
@@ -343,6 +358,7 @@ const EFFECTS = {
   reverse: { run: reverse, keys: [], usage: "reverse" },
   fade: { run: fade, keys: [], usage: "fade in|out <seconds>" },
   width: { run: width, keys: [], usage: "width <0 mono .. 1 same .. 2 wide>" },
+  autopan: { run: autopan, keys: ["depth", "sweep"], usage: "autopan <rate Hz, default 0.5> depth=1 [sweep] (sweep: one pass left to right)" },
   gain: { run: gain, keys: [], usage: "gain <dB>" },
   normalize: { run: normalizeFx, keys: [], usage: "normalize <peak dB, default -1>" },
   pad: { run: pad, keys: [], usage: "pad <seconds> (append silence)" },

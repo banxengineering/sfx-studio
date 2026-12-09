@@ -1,10 +1,26 @@
 # Status
 
-## START HERE (update 2026-12-09, fourth session)
+## START HERE (update 2026-12-09, end of fourth session)
 
-**Milestones 1, 2 and 3 (UI) are built and committed locally (not pushed).** Next: milestone 3b (more cinematic
-presets, `layer`/`chain` commands, `analyze`). Waiting on Rudy: his verdict on the UI (screenshots were taken,
-he has not used it yet) and on the test sounds in `test-platformer/audio/cinematic/`.
+**Milestones 1-3 built and committed locally (not pushed).** Rudy is using the UI and asking for features.
+NEXT, in this order (Rudy asked "layer options" and "cinematic is just sonic and noise... what else do we need?";
+Claude recommended this order, Rudy has not confirmed it yet):
+1. **Layer controls in the UI**: per cinematic layer: mute/solo, gain, pan, filter cutoff (maybe source type).
+   Approach: server returns the built recipe (already in info.recipe); page sends layer overrides
+   (`layerEdits: {name: {mute, gain, pan, cutoff}}`) and server applies them after cinematic.build, so export
+   and sidecar stay exact. Add to URL hash or not (decide).
+2. **New cinematic presets** (PLAN.md list): impact_hit, braam, whoosh, cymbal_crash, reverse_cymbal, downlifter,
+   riser_synth, riser_shepard, tension_drone, glitch_stutter. Give riser_noise's own reverb a "tail".
+3. Sample layer (`"source": {"type": "sample", "file": ...}`), then `layer`/`chain` commands, `analyze`.
+Also pending: Rudy's verdict on test sounds in `test-platformer/audio/cinematic/`.
+
+### Added late this session (all in UI, tested in browser with Playwright, no errors)
+- Fade in / Fade out knobs (Sound panel, both engines) -> "fade in X, fade out X" appended after effect cards
+  and after Reverse; restored from URL hash.
+- Auto-pan: new effect `autopan <rate Hz> depth=1 [sweep]` in dsp/fx.js (equal-power; sweep = one pass L->R,
+  negative depth R->L) + "Auto-pan" effect card.
+- About button (top right): links to https://banxmusic.com and https://banxengineering.com (new tab).
+- Retro knob row wraps to 2 rows and the Sound panel scrolls; fine for now, maybe tidy later.
 
 ### Milestone 3: UI (built)
 - `node sfx-cli/sfx.js ui [--port 5177] [--out folder] [--no-open]`: `sfx-cli/ui/server.js` (Node http, no deps,

@@ -117,6 +117,7 @@ Each preset randomizes within musical ranges by seed, like jsfxr presets do.
 2. FX chain (reverb, delay, distortion, compressor, limiter, EQ, reverse, fade) + `--fx` + `fx` command.
 3. UI (section above): `sfx ui`, presets + seeds + knobs + effects + waveform/spectrum + export. DONE: renders on the
    local server instead of in the page (same result, no bundling), hand-made knobs, audio/ui not used.
+3a. UI layer controls (mute/solo, gain, pan, cutoff per cinematic layer), see STATUS.md.
 3b. Cinematic presets (list above), `layer` and `chain` commands, `analyze`.
 4. Update the `sfx` skill (`~/.claude/skills/sfx/SKILL.md`) with the cinematic engine and recipe-writing guidance.
 5. Open-source packaging: depend on `jsfxr` from npm (not `../jsfxr`), README for strangers, MIT for our
