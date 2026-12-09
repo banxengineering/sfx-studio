@@ -426,6 +426,56 @@ function applyLayerEdits(recipe, edits) {
   return recipe;
 }
 
+// Layers the user adds in the UI: a source plus simple controls, turned into a plain recipe layer
+// (so the saved recipe re-renders exactly). spec: { name, type, color (noise), freq (Hz), glide
+// (semitones over the layer), filter "off"|"lp"|"hp"|"bp", cutoff, q, attack, decay, start (s), drive }.
+// The global pitch moves them like the preset's own layers; the sound grows to fit them.
+const ADD_TYPES = ["sine", "triangle", "saw", "square", "supersaw", "fm", "metallic", "shepard", "noise"];
+const ADD_RANGES = { freq: [20, 8000], glide: [-48, 48], cutoff: [20, 20000], q: [0.5, 10], attack: [0, 5],
+  decay: [0.01, 30], start: [0, 30], drive: [0, 1] };
+function addLayers(recipe, specs, pitch = 0) {
+  if (!Array.isArray(specs)) throw new Error("added layers must be a list");
+  if (specs.length > 8) throw new Error("at most 8 added layers");
+  const names = new Set(recipe.layers.map((l) => l.name));
+  specs.forEach((s, i) => {
+    const where = `added layer ${i + 1}`;
+    const num = (k, def) => {
+      const v = s[k] === undefined ? def : +s[k], [lo, hi] = ADD_RANGES[k];
+      if (!(v >= lo && v <= hi)) throw new Error(`${where}: ${k} must be between ${lo} and ${hi}`);
+      return v;
+    };
+    const type = String(s.type);
+    if (!ADD_TYPES.includes(type)) throw new Error(`${where}: unknown source "${type}" (${ADD_TYPES.join(", ")})`);
+    const name = String(s.name || `+${type}`).slice(0, 40);
+    if (names.has(name)) throw new Error(`${where}: the name "${name}" is already used`);
+    names.add(name);
+    const a = r3(num("attack", 0.005)), len = r3(a + num("decay", 1.5)), start = r3(num("start", 0));
+    const f = num("freq", 110), g = num("glide", 0);
+    const freq = g ? [[0, r2(f)], [len, r2(Math.max(10, Math.min(20000, f * Math.pow(2, g / 12))))]] : r2(f);
+    let source;
+    switch (type) {
+      case "noise": source = { type, color: ["white", "pink", "brown"].includes(s.color) ? s.color : "white" }; break;
+      case "shepard": source = { type, low: r2(Math.min(2000, f)), octaves: 6, speed: r2((g || 24) / 12 / Math.max(0.1, len)), wave: "saw" }; break;
+      case "supersaw": source = { type, freq, voices: 7, detune: 25, spread: 0.7 }; break;
+      case "fm": source = { type, freq, ratio: 2, index: [[0, 3], [len, 0.5]] }; break;
+      default: source = { type, freq };
+    }
+    const layer = { name, ...(start ? { offset: start } : {}), length: len, source };
+    if (s.filter && s.filter !== "off") {
+      if (!["lp", "hp", "bp"].includes(s.filter)) throw new Error(`${where}: filter must be off, lp, hp or bp`);
+      layer.filter = { type: s.filter, cutoff: r2(num("cutoff", 1000)), q: r2(num("q", 0.8)) };
+    }
+    const drive = num("drive", 0);
+    if (drive) layer.drive = r2(drive);
+    layer.env = [[0, 0], [a, 1, -4], [len, 0]];
+    layer.gain = -6;
+    if (pitch) { shiftPitch(layer, pitch); shiftTone(layer, pitch); }
+    recipe.layers.push(layer);
+    recipe.length = Math.min(60, Math.max(recipe.length, r3(start + len)));
+  });
+  return recipe;
+}
+
 function build(name, seed, opts = {}) {
   const preset = PRESETS[name];
   if (!preset) return null;
@@ -440,4 +490,4 @@ function build(name, seed, opts = {}) {
   return { engine: "layer", length, seed, rate: 48000, bits: 24, ...body };
 }
 
-module.exports = { PRESETS, build, applyLayerEdits, names: Object.keys(PRESETS) };
+module.exports = { PRESETS, build, applyLayerEdits, addLayers, ADD_TYPES, names: Object.keys(PRESETS) };

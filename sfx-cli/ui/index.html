@@ -92,7 +92,11 @@
       <div class="controls-head">
         <h2>Layers</h2>
         <div class="row-tools">
-          <button class="btn small" id="layers-reset" disabled title="Undo every layer change">Reset layers</button>
+          <button class="btn small" id="layers-reset" disabled title="Undo every layer change and remove added layers">Reset layers</button>
+          <div class="add-wrap">
+            <button class="btn small accent-line" id="add-layer" title="Add a new layer to this sound">+ Add layer</button>
+            <div class="menu" id="layer-menu" hidden></div>
+          </div>
         </div>
       </div>
       <div id="layers" class="layer-list"></div>

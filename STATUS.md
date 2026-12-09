@@ -14,6 +14,15 @@ NEXT:
 Still pending: Rudy's verdict on the older test sounds in `test-platformer/audio/cinematic/`.
 
 ### Fifth session (all tested: Node checks + Playwright in Chromium, no page errors)
+- **Late, after Rudy's first look:** (1) fixed: with every layer muted the page kept playing the previous sound;
+  a failed render now clears it. (2) Sound and Layers side by side (container query, stage >= 760 px; stacked
+  below), waveform/spectrum shrink on short windows. (3) **"+ Add layer"**: menu of 11 sources (sine, triangle,
+  saw, square, supersaw, FM, metallic, shepard, white/pink/brown noise). Added layer = orange row with the normal
+  M/S/gain/pan/tone/pitch plus its own knobs: freq, glide (st), filter off/lp/hp/bp, cutoff, reso, attack, decay,
+  start, drive, and a remove x. Request field `addLayers: [{name, type, color, freq, glide, filter, cutoff, q,
+  attack, decay, start, drive}]` -> `cinematic.addLayers` (base gain -6 dB, global pitch applies, recipe length
+  grows to fit, max 8). Kept on new seed, cleared on preset change and by Reset layers. Export verified identical.
+  Known small gap: turning an added layer's filter on doesn't show its Tone knob until the rows rebuild (use cutoff).
 - **Layers panel** (cinematic only, under Sound): one row per recipe layer with name + source type, M (mute),
   S (solo; any solo mutes the others), Gain (-24..+12 dB, added), Pan (added), Tone (semitones on that layer's
   filter cutoffs, only for filtered layers), Pitch (semitones on its oscillator, not for noise). Column headers,

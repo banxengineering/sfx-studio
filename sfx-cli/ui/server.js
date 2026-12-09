@@ -55,6 +55,7 @@ function retroParams(req) {
 function cinematicRecipe(req) {
   const recipe = cinematic.build(String(req.preset), seedOf(req.seed), { length: req.length, intensity: req.intensity, pitch: req.pitch });
   if (!recipe) throw new Error(`unknown cinematic preset "${req.preset}"`);
+  if (req.addLayers) cinematic.addLayers(recipe, req.addLayers, +req.pitch || 0);
   if (req.layers) cinematic.applyLayerEdits(recipe, req.layers);
   if (req.fx) layerEngine.addMasterFx(recipe, req.fx);
   return recipe;

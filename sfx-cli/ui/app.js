@@ -81,7 +81,7 @@ const niceName = (s) => RETRO_NICE[s] || s.replace(/_/g, " ").replace(/^\w/, (c)
 
 // ---------- state ----------
 let META = null;
-const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, pitch: 0, reverse: false, fadeIn: 0, fadeOut: 0, params: null, fx: [], layers: {} };
+const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, pitch: 0, reverse: false, fadeIn: 0, fadeOut: 0, params: null, fx: [], layers: {}, added: [] };
 let current = null;      // { buffer, info, wavB64, snapshot }
 const history = [];      // [{ snapshot, buffer, info, wavB64, at }]
 let actx = null, source = null, playStart = 0, rafId = 0;
@@ -124,6 +124,7 @@ function requestBody() {
   if (state.engine === "cinematic") {
     b.length = state.length; b.intensity = state.intensity; b.pitch = state.pitch;
     if (layersEdited()) b.layers = state.layers;
+    if (state.added.length) b.addLayers = state.added;
   }
   else if (state.params) b.params = state.params;
   return b;
@@ -431,7 +432,7 @@ function drawHistory() {
   history.forEach((h) => {
     const card = el("div", "hist" + (h === current ? " on" : ""));
     const c = el("canvas");
-    const edited = h.snapshot.layers && Object.values(h.snapshot.layers).some(isEdited);
+    const edited = (h.snapshot.layers && Object.values(h.snapshot.layers).some(isEdited)) || (h.snapshot.added && h.snapshot.added.length);
     card.append(c, el("div", null, `${niceName(h.snapshot.preset)} · ${h.snapshot.seed}${h.snapshot.reverse ? " · rev" : ""}${edited ? " · layers" : ""}`));
     card.title = h.snapshot.fx.filter((f) => f.on).map(fxText).join(", ") || "no effects";
     card.onclick = () => restore(h);
@@ -589,12 +590,73 @@ function buildLayers() {
   updateLayerRows();
 }
 
+// Sources for "+ Add layer", with starting values (the server turns them into a recipe layer).
+const ADD_SOURCES = [
+  { label: "Sine", hint: "pure tone, subs", spec: { type: "sine", freq: 55, filter: "off" } },
+  { label: "Triangle", hint: "soft tone", spec: { type: "triangle", freq: 110, filter: "off" } },
+  { label: "Saw", hint: "bright and buzzy", spec: { type: "saw", freq: 110, filter: "lp", cutoff: 1500 } },
+  { label: "Square", hint: "hollow, retro", spec: { type: "square", freq: 110, filter: "lp", cutoff: 2000 } },
+  { label: "Supersaw", hint: "wide detuned saws", spec: { type: "supersaw", freq: 110, filter: "lp", cutoff: 3000 } },
+  { label: "FM", hint: "bell, metal or brass tone", spec: { type: "fm", freq: 110, filter: "off" } },
+  { label: "Metallic", hint: "cymbal and bell source", spec: { type: "metallic", freq: 400, filter: "hp", cutoff: 5000 } },
+  { label: "Shepard", hint: "endless rise (glide = how far)", spec: { type: "shepard", freq: 40, glide: 24, filter: "off" } },
+  { label: "White noise", hint: "hiss, air, sweeps", spec: { type: "noise", color: "white", filter: "bp", cutoff: 2000 } },
+  { label: "Pink noise", hint: "softer noise, whooshes", spec: { type: "noise", color: "pink", filter: "lp", cutoff: 4000 } },
+  { label: "Brown noise", hint: "rumble", spec: { type: "noise", color: "brown", filter: "lp", cutoff: 400 } },
+];
+
+function addLayer(src) {
+  const base = "+" + src.label.toLowerCase();
+  const taken = new Set([...(current && current.info.recipe ? current.info.recipe.layers.map((l) => l.name) : []), ...state.added.map((a) => a.name)]);
+  let name = base;
+  for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
+  state.added.push({ name, glide: 0, q: 0.8, attack: 0.005, decay: Math.min(1.5, state.length || 1.5), start: 0, drive: 0, cutoff: 1000, ...src.spec });
+  scheduleRender({ delay: 0, play: true });
+}
+
+function removeLayer(name) {
+  state.added = state.added.filter((a) => a.name !== name);
+  delete state.layers[name];
+  scheduleRender({ delay: 0, play: true });
+}
+
+// Extra controls under an added layer's row.
+function addedControls(a) {
+  const box = el("div", "layer-extra");
+  const knobs = el("div", "knob-row");
+  const knob = (k, opts) => knobs.append(makeKnob({ ...opts, value: a[k], small: true,
+    onInput: (v) => { a[k] = v; scheduleRender({ delay: 220, transient: true }); }, onCommit: () => scheduleRender({ play: true }) }));
+  if (a.type !== "noise") {
+    knob("freq", { label: a.type === "shepard" ? "low" : "freq", min: 20, max: 8000, def: a.freq, log: true, unit: "Hz" });
+    knob("glide", { label: "glide", min: -48, max: 48, def: 0, step: 1, unit: "st", signed: true });
+  }
+  knob("cutoff", { label: "cutoff", min: 20, max: 20000, def: 1000, log: true, unit: "Hz" });
+  knob("q", { label: "reso", min: 0.5, max: 10, def: 0.8, log: true });
+  knob("attack", { label: "attack", min: 0, max: 2, def: 0.005, step: 0.005, unit: "s" });
+  knob("decay", { label: "decay", min: 0.02, max: 20, def: 1.5, log: true, unit: "s" });
+  knob("start", { label: "start", min: 0, max: 10, def: 0, step: 0.01, unit: "s" });
+  knob("drive", { label: "drive", min: 0, max: 1, def: 0 });
+  const seg = makeSeg(["off", "lp", "hp", "bp"], a.filter, (v) => { a.filter = v; scheduleRender({ delay: 0, play: true }); }, true);
+  seg.title = "Filter: off, low-pass, high-pass, band-pass";
+  const filt = el("div", "filter-pick");
+  filt.append(el("small", null, "filter"), seg);
+  box.append(filt, knobs);
+  return box;
+}
+
 function layerRow(l) {
   const e = () => (state.layers[l.name] = state.layers[l.name] || {});
-  const row = el("div", "layer");
+  const added = state.added.find((a) => a.name === l.name);
+  const row = el("div", "layer" + (added ? " added" : ""));
   row.dataset.name = l.name;
   const name = el("div", "layer-name");
   name.append(el("b", null, l.name), el("small", null, sourceLabel(l.src)));
+  if (added) {
+    const x = el("button", "mini remove", "✕");
+    x.title = "Remove this layer";
+    x.onclick = () => removeLayer(l.name);
+    name.querySelector("b").append(x);
+  }
   const toggle = (txt, k, title) => {
     const b = el("button", "ms " + k, txt);
     b.title = title;
@@ -609,7 +671,10 @@ function layerRow(l) {
   row.append(knob("pan", { label: "Pan", min: -1, max: 1, step: 0.01, signed: true }));
   row.append(l.filter ? knob("tone", { label: "Tone", min: -24, max: 24, step: 0.5, unit: "st", signed: true }) : el("div", "knob-gap"));
   row.append(l.osc ? knob("pitch", { label: "Pitch", min: -24, max: 24, step: 1, unit: "st", signed: true }) : el("div", "knob-gap"));
-  return row;
+  if (!added) return row;
+  const group = el("div", "layer-group");
+  group.append(row, addedControls(added));
+  return group;
 }
 
 function updateLayerRows() {
@@ -620,11 +685,12 @@ function updateLayerRows() {
     row.querySelector(".ms.solo").classList.toggle("on", !!e.solo);
     row.classList.toggle("silent", !!e.mute || (solo && !e.solo));
   });
-  $("layers-reset").disabled = !layersEdited();
+  $("layers-reset").disabled = !layersEdited() && !state.added.length;
 }
 
 function resetLayers() {
   state.layers = {};
+  state.added = [];
   layersKey = "";
   buildLayers();
   scheduleRender({ delay: 0, play: true });
@@ -718,6 +784,7 @@ function selectPreset(engine, name, { seed } = {}) {
   state.params = null;
   state.pitch = 0;
   state.layers = {};
+  state.added = [];
   if (engine === "cinematic") state.length = META.cinematic.find((c) => c.name === name).length;
   syncAll();
   scheduleRender({ delay: 0, play: true });
@@ -780,6 +847,15 @@ async function init() {
   $("export").onclick = exportNow;
   $("clear-history").onclick = clearHistory;
   $("layers-reset").onclick = resetLayers;
+  const lmenu = $("layer-menu");
+  for (const src of ADD_SOURCES) {
+    const b = el("button", null, src.label);
+    b.append(el("small", null, src.hint));
+    b.onclick = () => { lmenu.hidden = true; addLayer(src); };
+    lmenu.append(b);
+  }
+  $("add-layer").onclick = (e) => { e.stopPropagation(); lmenu.hidden = !lmenu.hidden; };
+  document.addEventListener("click", (e) => { if (!lmenu.contains(e.target)) lmenu.hidden = true; });
   const about = $("about-menu");
   $("about-btn").onclick = (e) => { e.stopPropagation(); about.hidden = !about.hidden; $("about-btn").setAttribute("aria-expanded", !about.hidden); };
   document.addEventListener("click", (e) => { if (!about.contains(e.target)) { about.hidden = true; $("about-btn").setAttribute("aria-expanded", "false"); } });

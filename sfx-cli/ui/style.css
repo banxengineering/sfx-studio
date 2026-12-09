@@ -253,6 +253,20 @@ kbd + kbd { margin-left: 2px; }
 .layer .knob .lbl { display: none; }
 .layer .knob .val { width: 30px; text-align: left; }
 .knob-gap { width: 62px; }
+.btn.accent-line { border-color: var(--accent-2); color: var(--accent); }
+.btn.accent-line:hover { background: #2d2516; }
+#layer-menu { top: 34px; }
+.layer-group { border: 1px solid #4a3a22; border-radius: 10px; background: #17140f; }
+.layer-group .layer { border: 0; background: none; }
+.layer.added .layer-name b { color: var(--accent); display: flex; align-items: center; gap: 4px; }
+.layer-name .remove {
+  width: 18px; height: 18px; border: 0; border-radius: 5px; background: none; color: var(--dim); cursor: pointer; font-size: 11px; padding: 0;
+}
+.layer-name .remove:hover { background: #3a1c1a; color: #ff8a7d; }
+.layer-extra { display: flex; align-items: center; gap: 10px; padding: 0 10px 6px 14px; flex-wrap: wrap; }
+.layer-extra .knob-row { gap: 0; }
+.filter-pick { display: flex; flex-direction: column; gap: 4px; }
+.filter-pick small { font-size: 11px; color: var(--dim); }
 
 .export { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
