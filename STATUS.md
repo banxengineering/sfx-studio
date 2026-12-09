@@ -32,7 +32,22 @@ Committed locally, **nothing pushed**. He has not heard any of it yet.
 - Rudy's old UI server (port 5177, `--out test-platformer/audio/ui`) was still running old server code;
   Claude was not allowed to restart it. **Rudy must restart it** or the sidebar won't group.
 
+- **Late fixes**: (1) app.js no longer crashes when the server sends no categories (an old server process,
+  pid 30868 started hidden by an earlier session, kept serving 2 presets; Claude restarted it with Rudy's OK,
+  now hidden with `--no-open`). (2) **Effects after a reverse had no tail** (Rudy: reverse_cymbal + max reverb,
+  no tail): `addMasterFx` now puts `pad <tail>` after the last reverse when reverb/delay follow it, and the master
+  chain keeps output longer than the recipe. reverse_cymbal + huge reverb: 3.4 s -> 11.3 s. Old presets
+  byte-identical; reverb/delay/reverse added to all 118 presets: no errors.
+
 ### Next steps
+0. **Rudy asked (build next): WAV/MP3 upload in "+ Add layer"** (the PLAN's sample layer). Agreed design:
+   menu entry "Sample (WAV / MP3)" + drag-drop on the Layers panel; the browser decodes (decodeAudioData:
+   wav/mp3/ogg/flac), resamples to 48 kHz (OfflineAudioContext), POSTs PCM to the server; server saves to a
+   `samples/` folder; recipe source `{ "type": "sample", "file": "samples/x.wav", "start", "end", "reverse" }`;
+   keep fs out of engines/layer.js (sfx.js / server.js load sample data into the recipe before render; CLI
+   resolves paths relative to the recipe). Layer controls: usual M/S/gain/pan/tone + start, pitch (resample),
+   trim start, fade out, filter, reverse. Export copies the sample next to the recipe. Test: Node render +
+   Playwright upload of a WAV and an MP3.
 1. Rudy restarts the UI, tests the presets, gives verdicts; tune from them (tuning so far is by numbers only).
 2. Still open from before: A/B explosion_rolling vs his reference; seamless loop option (rain, wind, fire,
    hums); `sfx analyze`; sample layer.
