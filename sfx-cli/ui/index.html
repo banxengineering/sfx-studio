@@ -9,16 +9,37 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand">
+  <a class="brand" href="/" title="sfx studio: start fresh">
     <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
       <path d="M2 16h4l3-9 4 18 4-14 3 8 3-5 2 2h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <span>sfx <b>studio</b></span>
-  </div>
+  </a>
   <div class="top-right">
-  <div class="keys"><kbd>Space</kbd> play <kbd>N</kbd> new seed <kbd>←</kbd><kbd>→</kbd> seed <kbd>R</kbd> reverse <kbd>E</kbd> export <kbd>/</kbd> search</div>
   <div class="about-wrap">
-    <button class="btn small" id="about-btn" aria-expanded="false">About</button>
+    <button class="btn small" id="help-btn" aria-expanded="false" aria-controls="help-menu" title="Shortcuts and tips (?)">Help</button>
+    <div class="menu about help" id="help-menu" hidden>
+      <h3>Keyboard</h3>
+      <dl class="keys">
+        <dt><kbd>Space</kbd></dt><dd>play / stop</dd>
+        <dt><kbd>N</kbd></dt><dd>new seed</dd>
+        <dt><kbd>←</kbd><kbd>→</kbd></dt><dd>previous / next seed</dd>
+        <dt><kbd>R</kbd></dt><dd>reverse</dd>
+        <dt><kbd>E</kbd></dt><dd>export</dd>
+        <dt><kbd>/</kbd></dt><dd>search sounds</dd>
+        <dt><kbd>?</kbd></dt><dd>this help</dd>
+      </dl>
+      <h3>Tips</h3>
+      <ul>
+        <li>Click the waveform to play from that point.</li>
+        <li>Drop a WAV or MP3 on the Layers panel to add it as a layer.</li>
+        <li>Double-click a knob to reset it.</li>
+        <li>The address bar keeps preset, seed and effects: bookmark a sound.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="about-wrap">
+    <button class="btn small" id="about-btn" aria-expanded="false" aria-controls="about-menu">About</button>
     <div class="menu about" id="about-menu" hidden>
       <p><b>sfx studio</b><br>Game and trailer sound effects, made from scratch.</p>
       <a href="https://banxmusic.com" target="_blank" rel="noopener">banxmusic.com <span>↗</span></a>

@@ -1002,6 +1002,7 @@ function filterPresets() {
 }
 
 // ---------- start ----------
+let toggleHelp = () => {};
 async function init() {
   META = await api("/api/meta");
   // An older server sends no categories: keep the page working and group those sounds under "Other".
@@ -1042,9 +1043,13 @@ async function init() {
   lp.addEventListener("drop", (e) => { e.preventDefault(); lp.classList.remove("drop"); const f = e.dataTransfer.files[0]; if (f) uploadSample(f); });
   $("add-layer").onclick = (e) => { e.stopPropagation(); lmenu.hidden = !lmenu.hidden; };
   document.addEventListener("click", (e) => { if (!lmenu.contains(e.target)) lmenu.hidden = true; });
-  const about = $("about-menu");
-  $("about-btn").onclick = (e) => { e.stopPropagation(); about.hidden = !about.hidden; $("about-btn").setAttribute("aria-expanded", !about.hidden); };
-  document.addEventListener("click", (e) => { if (!about.contains(e.target)) { about.hidden = true; $("about-btn").setAttribute("aria-expanded", "false"); } });
+  // Header menus (Help, About): one open at a time; a click outside or Esc closes them.
+  const headMenus = [["help-btn", "help-menu"], ["about-btn", "about-menu"]].map(([b, m]) => ({ btn: $(b), menu: $(m) }));
+  const setMenu = (open) => headMenus.forEach((h) => { h.menu.hidden = h !== open; h.btn.setAttribute("aria-expanded", h === open); });
+  toggleHelp = () => setMenu(headMenus[0].menu.hidden ? headMenus[0] : null);
+  for (const h of headMenus) h.btn.onclick = (e) => { e.stopPropagation(); setMenu(h.menu.hidden ? h : null); };
+  document.addEventListener("click", (e) => { if (!headMenus.some((h) => h.menu.contains(e.target))) setMenu(null); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(null); });
   $("reverse").onclick = () => {
     state.reverse = !state.reverse;
     $("reverse").classList.toggle("on", state.reverse);
@@ -1059,6 +1064,7 @@ async function init() {
     else if (e.key === "ArrowRight") stepSeed(1);
     else if (e.key === "e" || e.key === "E") exportNow();
     else if (e.key === "r" || e.key === "R") $("reverse").click();
+    else if (e.key === "?") { e.preventDefault(); toggleHelp(); }
     else if (e.key === "/") { e.preventDefault(); $("preset-filter").focus(); $("preset-filter").select(); }
   });
   window.addEventListener("resize", () => { if (current) { waveCache = null; drawWave(); drawSpectrum(); } });
