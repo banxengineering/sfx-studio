@@ -1,0 +1,10 @@
+{
+  "name": "sfx-cli",
+  "version": "1.0.0",
+  "description": "Headless retro sound-effect generator (jsfxr engine) that writes WAV files for game engines",
+  "main": "sfx.js",
+  "bin": { "sfx": "./sfx.js" },
+  "private": true,
+  "license": "Unlicense",
+  "engines": { "node": ">=16" }
+}
