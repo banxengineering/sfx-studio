@@ -1,6 +1,6 @@
 # Plan: cinematic sound engine for sfx-cli
 
-Status: approved direction, not started. Written 2026-12-09.
+Status: milestones 1-2 done (2026-12-09). Next: UI. Written 2026-12-09.
 
 ## Goal
 
@@ -91,11 +91,32 @@ Each preset randomizes within musical ranges by seed, like jsfxr presets do.
 - Honest ceiling: synthesis can get close to trailer libraries but those use recorded
   layers. Later option: a `"source": {"type": "sample", "file": ...}` layer for user samples.
 
+## UI (added 2026-12-09, Rudy: "keep it simple but I want our UI to look better than the original")
+
+"The original" = jsfxr's sfxr.me page. Goal: one local page, clearly better looking, no clutter.
+
+- Launch: `sfx ui` starts a tiny local server (Node http, no framework) and opens the browser.
+- The page imports the SAME `dsp/`, `engines/layer.js`, `recipes/` modules as the CLI (they are plain JS;
+  keep `fs`/`Buffer` out of them), so a sound made in the UI renders identically from the CLI.
+- Screen: left = preset list (retro + cinematic) and big "New seed" button; center = waveform + spectrum
+  of the current sound, Play (space bar), length / intensity knobs; right = effects as a short stack of
+  cards with knobs. Export button writes WAV + recipe/sidecar into a chosen folder.
+- Re-render on every change (sounds are short; measure render time, debounce if needed). Playback via the
+  plain Web Audio API (no Howler). History strip of the last ~10 sounds to compare and go back.
+- Look: dark, calm, one accent color, real knobs/meters, smooth waveform drawing, generous spacing. Design
+  for Rudy first; screenshots for him to judge before polishing.
+- Controls: audio/ui (audio-ui.dev) headless vanilla primitives IF its license is MIT-compatible (check
+  its repo first; site didn't say). Styled audio/ui needs React 19 + Tailwind 4: avoid, too heavy for
+  "simple". Fallback: hand-made knob + canvas waveform/spectrum (small).
+- Not now: per-layer curve editor (later, maybe audio/ui Plot), Elementary (would be a second engine),
+  Howler (Web Audio is enough).
+
 ## Milestones
 
 1. DSP core (osc, noise, env, SVF filter, wav 24-bit stereo) + `layer` engine + render. Test: sub_boom, riser_noise.
 2. FX chain (reverb, delay, distortion, compressor, limiter, EQ, reverse, fade) + `--fx` + `fx` command.
-3. Cinematic presets (list above), `layer` and `chain` commands, `analyze`.
+3. UI (section above): `sfx ui`, presets + seeds + knobs + effects + waveform/spectrum + export.
+3b. Cinematic presets (list above), `layer` and `chain` commands, `analyze`.
 4. Update the `sfx` skill (`~/.claude/skills/sfx/SKILL.md`) with the cinematic engine and recipe-writing guidance.
 5. Open-source packaging: depend on `jsfxr` from npm (not `../jsfxr`), README for strangers, MIT for our
    code with credit to jsfxr (Unlicense) and sfxr (DrPetter), example sounds, a generic version of the
