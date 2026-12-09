@@ -74,14 +74,15 @@ const niceName = (s) => RETRO_NICE[s] || s.replace(/_/g, " ").replace(/^\w/, (c)
 
 // ---------- state ----------
 let META = null;
-const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, pitch: 0, params: null, fx: [] };
+const state = { engine: "cinematic", preset: null, seed: 1, length: null, intensity: 0.6, pitch: 0, reverse: false, params: null, fx: [] };
 let current = null;      // { buffer, info, wavB64, snapshot }
 const history = [];      // [{ snapshot, buffer, info, wavB64, at }]
 let actx = null, source = null, playStart = 0, rafId = 0;
 let renderSeq = 0, renderTimer = 0, playAfter = false, nextTransient = false;
 
 const snapshot = () => JSON.parse(JSON.stringify(state));
-const fxChain = () => state.fx.filter((f) => f.on).map(fxText).join(", ");
+// The Reverse button adds "reverse" after every effect card.
+const fxChain = () => [...state.fx.filter((f) => f.on).map(fxText), ...(state.reverse ? ["reverse"] : [])].join(", ");
 
 function fmtNum(v, step) {
   if (step >= 1) return String(Math.round(v));
@@ -401,7 +402,7 @@ function drawHistory() {
   history.forEach((h) => {
     const card = el("div", "hist" + (h === current ? " on" : ""));
     const c = el("canvas");
-    card.append(c, el("div", null, `${niceName(h.snapshot.preset)} · ${h.snapshot.seed}`));
+    card.append(c, el("div", null, `${niceName(h.snapshot.preset)} · ${h.snapshot.seed}${h.snapshot.reverse ? " · rev" : ""}`));
     card.title = h.snapshot.fx.filter((f) => f.on).map(fxText).join(", ") || "no effects";
     card.onclick = () => restore(h);
     list.append(card);
@@ -609,6 +610,8 @@ function syncAll() {
   const c = META.cinematic.find((x) => x.name === state.preset);
   $("describe").textContent = c ? c.describe : "8-bit game sound. Shape it with the knobs, or mutate for variations.";
   $("seed").value = state.seed;
+  $("reverse").classList.toggle("on", state.reverse);
+  $("reverse").setAttribute("aria-pressed", state.reverse);
   $("sound-knobs").dataset.preset = "";
   buildSoundControls();
   buildFx();
@@ -653,6 +656,12 @@ async function init() {
   $("seed").onchange = () => { const n = parseInt($("seed").value, 10); if (n > 0) { state.seed = n; state.params = null; scheduleRender({ delay: 0, play: true }); } else $("seed").value = state.seed; };
   $("mutate").onclick = () => { stop(); playAfter = true; doRender({ mutate: true, mutateSeed: Math.floor(Math.random() * 1e9) }); };
   $("export").onclick = exportNow;
+  $("reverse").onclick = () => {
+    state.reverse = !state.reverse;
+    $("reverse").classList.toggle("on", state.reverse);
+    $("reverse").setAttribute("aria-pressed", state.reverse);
+    stop(); scheduleRender({ delay: 0, play: true });
+  };
   document.addEventListener("keydown", (e) => {
     if (e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === "Space") { e.preventDefault(); source ? stop() : play(); }
@@ -660,12 +669,17 @@ async function init() {
     else if (e.key === "ArrowLeft") stepSeed(-1);
     else if (e.key === "ArrowRight") stepSeed(1);
     else if (e.key === "e" || e.key === "E") exportNow();
+    else if (e.key === "r" || e.key === "R") $("reverse").click();
   });
   window.addEventListener("resize", () => { if (current) { waveCache = null; drawWave(); drawSpectrum(); } });
 
   // Start from the URL hash (#preset/seed) when there is one.
   const [hp, hs, hfx] = location.hash.slice(1).split("/").map(decodeURIComponent);
-  if (hfx) state.fx = parseChain(hfx);
+  if (hfx) {
+    const items = hfx.split(",").map((x) => x.trim());
+    if (items[items.length - 1] === "reverse") { state.reverse = true; items.pop(); }
+    state.fx = parseChain(items.join(", "));
+  }
   const cin = META.cinematic.find((c) => c.name === hp);
   if (cin || META.retro.includes(hp)) { state.engine = cin ? "cinematic" : "retro"; state.preset = hp; }
   else state.preset = META.cinematic[0].name;

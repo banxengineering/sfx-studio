@@ -398,6 +398,15 @@ function trimTail(L, R, rate) {
   return { L: L.slice(0, end), R: R.slice(0, end) };
 }
 
+// Cut leading near-silence (below -60 dB), keeping 10 ms before the first sound.
+function trimHead(L, R, rate) {
+  const thr = mix.dbToGain(-60);
+  let start = 0;
+  while (start < L.length - 1 && Math.abs(L[start]) < thr && Math.abs(R[start]) < thr) start++;
+  start = Math.max(0, start - Math.round(rate * 0.01));
+  return { L: L.slice(start), R: R.slice(start) };
+}
+
 // Process a finished sound (retro output or any WAV): optional tail room, the
 // chain, trailing-silence trim, and a safety limiter if it would clip.
 function processSound(chain, L, R, rate, { tail = true } = {}) {
@@ -409,6 +418,8 @@ function processSound(chain, L, R, rate, { tail = true } = {}) {
   }
   ({ L, R } = run(steps, L, R, rate));
   if (tail) ({ L, R } = trimTail(L, R, rate));
+  // A reverse moves the tail room to the front: trim that too.
+  if (tail && steps.some((s) => s.name === "reverse")) ({ L, R } = trimHead(L, R, rate));
   if (L === R) R = Float64Array.from(L);
   if (mix.peakOf(L, R) > mix.dbToGain(-0.3)) {
     mix.limit(L, R, -0.3, 80, rate);
