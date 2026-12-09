@@ -580,7 +580,9 @@ function buildLayers() {
     const list = $("layers");
     list.innerHTML = "";
     const head = el("div", "layer layer-head");
-    head.append(el("span"), el("span"), el("span"), ...["Gain", "Pan", "Tone", "Pitch"].map((t) => el("span", null, t)));
+    const tips = { M: "Mute", S: "Solo: hear only soloed layers", Gain: "Layer volume (dB)", Pan: "Left / right",
+      Tone: "Moves this layer's filter (semitones)", Pitch: "Moves this layer's oscillator pitch (semitones)" };
+    head.append(el("span"), ...["M", "S", "Gain", "Pan", "Tone", "Pitch"].map((t) => Object.assign(el("span", null, t), { title: tips[t] })));
     list.append(head);
     for (const l of layers) list.append(layerRow(l));
   }

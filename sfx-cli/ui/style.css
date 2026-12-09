@@ -110,8 +110,8 @@ kbd + kbd { margin-left: 2px; }
 /* ---------- scope ---------- */
 .scope { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .wave-wrap { position: relative; }
-#wave { width: 100%; height: 170px; display: block; cursor: pointer; }
-#spectrum { width: 100%; height: 90px; display: block; }
+#wave { width: 100%; height: clamp(110px, calc(100vh - 830px), 170px); display: block; cursor: pointer; }
+#spectrum { width: 100%; height: clamp(60px, calc(100vh - 890px), 90px); display: block; }
 .busy {
   position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
   opacity: 0; transition: opacity .15s;
@@ -222,10 +222,16 @@ kbd + kbd { margin-left: 2px; }
 .fx-card .knob-row { gap: 0; }
 
 /* ---------- layers ---------- */
-.hint { font-size: 11px; color: var(--dim); }
+/* Sound and Layers sit side by side when there is room (cinematic), stacked otherwise. */
+.stage { container-type: inline-size; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@container (min-width: 760px) {
+  .split:has(#layers-panel:not([hidden])) { grid-template-columns: minmax(230px, 0.75fr) minmax(480px, 1.5fr); align-items: start; }
+}
+.layers-panel { padding-bottom: 12px; }
 .layer-list { display: flex; flex-direction: column; gap: 4px; }
 .layer {
-  display: grid; grid-template-columns: minmax(110px, 1fr) 28px 28px repeat(4, 64px); align-items: center; gap: 6px;
+  display: grid; grid-template-columns: minmax(84px, 1fr) 28px 28px repeat(4, 62px); align-items: center; gap: 5px;
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px 10px 3px 14px;
 }
 .layer.layer-head { background: none; border-color: transparent; padding-top: 0; padding-bottom: 0; }
@@ -242,11 +248,11 @@ kbd + kbd { margin-left: 2px; }
 .ms:hover { border-color: #46505d; color: var(--text); }
 .ms.mute.on { background: #3a1c1a; border-color: #8c3b33; color: #ff8a7d; }
 .ms.solo.on { background: #2d2516; border-color: var(--accent-2); color: var(--accent); }
-.layer .knob.small { width: 64px; padding: 0; flex-direction: row; gap: 4px; justify-content: center; }
+.layer .knob.small { width: 62px; padding: 0; flex-direction: row; gap: 4px; justify-content: center; }
 .layer .knob.small svg { width: 30px; height: 30px; }
 .layer .knob .lbl { display: none; }
 .layer .knob .val { width: 30px; text-align: left; }
-.knob-gap { width: 64px; }
+.knob-gap { width: 62px; }
 
 .export { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 4px; }
