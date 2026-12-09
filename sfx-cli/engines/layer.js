@@ -5,7 +5,7 @@
 //
 // Recipe shape (times in seconds; any moving value is a number or a curve, see dsp/curve.js):
 // {
-//   "engine": "layer", "length": 4, "seed": 7, "rate": 48000, "bits": 24,
+//   "engine": "layer", "length": 4, "tail": 2, "seed": 7, "rate": 48000, "bits": 24,
 //   "layers": [{
 //     "name": "sub", "offset": 0, "length": 3,
 //     "source": { "type": "sine", "freq": [[0,90],[1.2,32]] },
@@ -125,7 +125,11 @@ function renderRecipe(recipe) {
   if (!Array.isArray(recipe.layers) || recipe.layers.length === 0) throw new Error('recipe needs at least one entry in "layers"');
   const rate = recipe.rate || 48000;
   if (![22050, 32000, 44100, 48000, 88200, 96000].includes(rate)) throw new Error(`unsupported rate ${rate}`);
-  const total = Math.round(recipe.length * rate);
+  // "tail": extra seconds after "length" so reverb and delay can ring out. Layers keep their own
+  // lengths; only the mix gets the extra room, and silence left at the end is trimmed.
+  const tail = recipe.tail !== undefined ? +recipe.tail : 0;
+  if (!(tail >= 0 && tail <= 30)) throw new Error('recipe "tail" must be between 0 and 30 seconds');
+  const total = Math.round((recipe.length + tail) * rate);
   let L = new Float64Array(total), R = new Float64Array(total);
 
   recipe.layers.forEach((layer, i) => {
@@ -149,8 +153,24 @@ function renderRecipe(recipe) {
     mix.limit(L, R, -0.3, 80, rate);
     notes.push("output would clip; added a safety limiter at -0.3 dB (add \"limit\" or \"normalize\" to master)");
   }
+  if (tail > 0) ({ L, R } = trimSilence(L, R, rate, Math.round(recipe.length * rate), master));
   mix.edgeFades(L, R, rate);
   return { L, R, rate, bits: recipe.bits || 24, notes };
+}
+
+// After a tail: cut trailing near-silence (below -60 dB), never shorter than the recipe length.
+// When the master chain reverses, the tail room is at the front instead: cut leading silence too.
+function trimSilence(L, R, rate, minLen, master) {
+  const thr = mix.dbToGain(-60), keep = Math.round(rate * 0.01);
+  let end = L.length;
+  while (end > minLen && Math.abs(L[end - 1]) < thr && Math.abs(R[end - 1]) < thr) end--;
+  end = Math.min(L.length, Math.max(minLen, end + keep));
+  let start = 0;
+  if (fx.parse(master).some((s) => s.name === "reverse")) {
+    while (start < end - 1 && Math.abs(L[start]) < thr && Math.abs(R[start]) < thr) start++;
+    start = Math.max(0, start - keep);
+  }
+  return { L: L.slice(start, end), R: R.slice(start, end) };
 }
 
 // Put extra effects into a recipe's master chain, before its final limit/normalize.
@@ -161,6 +181,9 @@ function addMasterFx(recipe, chain) {
   while (at > 0 && fx.LEVEL_OPS.has(String(master[at - 1]).trim().split(/\s+/)[0])) at--;
   master.splice(at, 0, ...steps.map((x) => x.text));
   recipe.master = master;
+  // Give added reverb/delay room to ring out instead of cutting them at "length".
+  const t = fx.tailSeconds(steps);
+  if (t > 0) recipe.tail = Math.round(Math.max(recipe.tail || 0, t) * 100) / 100;
   return recipe;
 }
 

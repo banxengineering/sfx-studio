@@ -26,6 +26,13 @@ he has not used it yet) and on the test sounds in `test-platformer/audio/cinemat
   chain contains reverse (outputs without reverse unchanged, verified).
 - Clear history button (Rudy asked): trash icon at the right of the History strip; keeps the current sound,
   disabled when there is nothing to clear.
+- Effects tail room (Rudy: "need room for the effects tail"): recipes take "tail" (extra seconds after "length",
+  0..30); the mix gets the room, layers keep their lengths, trailing silence below -60 dB is trimmed (and leading
+  silence when master reverses). addMasterFx sets tail from fx.tailSeconds, so CLI --fx and UI effects on cinematic
+  sounds ring out (sub_boom + huge reverb: 3 s -> 7.1 s). Recipes without "tail" render unchanged (verified).
+  Built-in presets' own master reverb (riser_noise) still has no tail: consider adding one in 3b.
+- Effects audit (browser, all 15, both engines): all change the sound and their knobs work. Fixed: reverb card's
+  room buttons didn't change size/damp/predelay (huge sounded like hall); picking a room now loads its values.
 - Decided against audio/ui (license unchecked, not needed): hand-made SVG knob + canvas drawing.
 - Tested with a Playwright script (scratch only, not in repo): knob drag, seeds, add/bypass fx, mutate, wave type,
   export, history restore, play; no console errors. Audio playback itself not heard by Claude.

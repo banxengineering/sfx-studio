@@ -10,7 +10,10 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 // Each param: k (key), pos (positional in the chain text), min/max/def, log, step, unit, choices, flag.
 const FX_SPECS = {
   reverb: { label: "Reverb", hint: "room, hall, plate or huge space", params: [
-    { k: "type", pos: true, choices: ["room", "hall", "plate", "huge"], def: "hall" },
+    { k: "type", pos: true, choices: ["room", "hall", "plate", "huge"], def: "hall",
+      // Picking a room loads its own settings into the knobs (same values as dsp/fx.js ROOMS).
+      sets: { room: { size: 0.55, damp: 0.45, predelay: 5 }, hall: { size: 0.84, damp: 0.3, predelay: 20 },
+        plate: { size: 0.78, damp: 0.1, predelay: 0 }, huge: { size: 0.95, damp: 0.25, predelay: 35 } } },
     { k: "wet", min: 0, max: 1, def: 0.3 },
     { k: "size", min: 0, max: 1, def: 0.84 },
     { k: "damp", min: 0, max: 1, def: 0.3 },
@@ -550,7 +553,11 @@ function buildFx() {
     card.append(head);
     const choices = el("div", "choices"), knobs = el("div", "knob-row");
     for (const p of spec.params) {
-      if (p.choices) choices.append(makeSeg(p.choices, f.values[p.k], (v) => { f.values[p.k] = v; scheduleRender({ delay: 0, play: true }); }, true));
+      if (p.choices) choices.append(makeSeg(p.choices, f.values[p.k], (v) => {
+        f.values[p.k] = v;
+        if (p.sets && p.sets[v]) { Object.assign(f.values, p.sets[v]); buildFx(); }
+        scheduleRender({ delay: 0, play: true });
+      }, true));
       else if (p.flag) choices.append(makeSeg(["off", p.label || p.k], f.values[p.k] ? (p.label || p.k) : "off", (v) => { f.values[p.k] = v !== "off"; scheduleRender({ delay: 0, play: true }); }, true));
       else knobs.append(makeKnob({ label: p.label || p.k, min: p.min, max: p.max, value: f.values[p.k], def: p.def, log: p.log, step: p.step,
         unit: p.unit, signed: p.min < 0 && p.max > 0, small: true,
